@@ -54,3 +54,4 @@ button:focus-visible,input:focus-visible{outline:3px solid #d6e8d9;box-shadow:0 
 @media(min-width:1200px) and (min-height:650px){.menu-button,.action-button{min-height:54px;padding:17px 22px;font-size:13px}.panel{width:min(560px,82vw);padding:40px}.setting{font-size:14px}#mp-online{font-size:12px;padding:12px 16px}.hint{font-size:12px}}
 @media(max-width:700px){.tv-help{max-width:90vw;font-size:9px}}
 @media(min-width:1600px){.brand-block h1{font-size:clamp(90px,7vw,140px)}}
+\n/* TV browsers: readable couch-distance UI and visible remote focus. */\n.tv-mode .menu-button,.tv-mode .action-button{min-height:58px;font-size:15px;padding:18px 24px;letter-spacing:.12em}.tv-mode .panel{width:min(720px,88vw);font-size:1.15em}.tv-mode .setting{font-size:16px}.tv-mode .tv-help{font-size:13px}.tv-mode .hint{font-size:13px;line-height:1.9}.tv-mode button:focus,.tv-mode input:focus{outline:4px solid #e1efdf;outline-offset:5px;box-shadow:0 0 0 9px #9cb6a066}\n
