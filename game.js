@@ -41,36 +41,74 @@ function addInteriorWall(x,z,w,d,h=7,color=0x34333a){
  interiorWalls.push({x,z,w,d});
 }
 function enterInterior(){
- insideInterior=true;interiorWalls.length=0;scene.clear();scene.background=new THREE.Color(0x08070d);scene.fog=new THREE.FogExp2(0x08070d,.004);
- scene.add(camera);scene.add(new THREE.HemisphereLight(0x8c829a,0x211c24,.5));
- const warm=new THREE.PointLight(0xffc77d,95,55);warm.position.set(0,8,0);scene.add(warm);
- const cool=new THREE.PointLight(0x8496c8,65,48);cool.position.set(-35,7,-30);scene.add(cool);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(140,140),new THREE.MeshStandardMaterial({color:0x39343a,roughness:.85}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
- const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(140,140),new THREE.MeshStandardMaterial({color:0x17151c,roughness:1}));ceiling.rotation.x=Math.PI/2;ceiling.position.y=8;scene.add(ceiling);
- const wallMat=new THREE.MeshStandardMaterial({color:0x302b33,roughness:1});
- // Огромный внутренний объём дома — значительно больше внешнего здания.
- addInteriorWall(0,-70,140,1,8);addInteriorWall(-70,0,1,140,8);addInteriorWall(70,0,1,140,8);addInteriorWall(0,70,140,1,8);
- // Длинный центральный зал и боковые крылья, оставлены широкие проходы.
- addInteriorWall(-27,4,1,62,7);addInteriorWall(27,4,1,62,7);
- addInteriorWall(-48,-24,42,1,7);addInteriorWall(48,-24,42,1,7);
- addInteriorWall(-48,30,42,1,7);addInteriorWall(48,30,42,1,7);
- // Декоративные колонны, с которыми также есть столкновение.
- for(const x of [-18,18])for(const z of [-38,-12,14,40]){
-  const p=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,7,10),wallMat);p.position.set(x,3.5,z);p.castShadow=true;scene.add(p);interiorWalls.push({x,z,w:2.2,d:2.2});
+ insideInterior=true;interiorWalls.length=0;scene.clear();scene.background=new THREE.Color(0x08070d);scene.fog=new THREE.FogExp2(0x08070d,.0035);scene.add(camera);
+ scene.add(new THREE.HemisphereLight(0x93869c,0x211a22,.62));
+ const mat=(color,roughness=.88,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+ const plaster=mat(0x514950),darkWall=mat(0x29262e),wood=mat(0x39271d),floorMat=mat(0x39343a),rug=mat(0x4b2830),brass=mat(0x80613b,.42,.55);
+ const addBox=(x,y,z,w,h,d,m,collide=false)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);if(collide)interiorWalls.push({x,z,w:w+.35,d:d+.35});return o};
+ const light=(x,y,z,color=0xffc98b,power=18,range=18)=>{const l=new THREE.PointLight(color,power,range);l.position.set(x,y,z);scene.add(l);return l};
+ const floor=(x,z,w,d,color=floorMat)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),color);o.rotation.x=-Math.PI/2;o.position.set(x,.015,z);o.receiveShadow=true;scene.add(o)};
+ // Просторный внутренний корпус: несколько крыльев и длинный центральный холл.
+ floor(0,0,140,140);const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(140,140),mat(0x17141b));ceiling.rotation.x=Math.PI/2;ceiling.position.y=9;scene.add(ceiling);
+ const wall=(x,z,w,d,h=8,m=plaster)=>addInteriorWall(x,z,w,d,h,m.color.getHex());
+ // Внешние стены и декоративные панели.
+ wall(0,-70,140,1,9,darkWall);wall(0,70,140,1,9,darkWall);wall(-70,0,1,140,9,darkWall);wall(70,0,1,140,9,darkWall);
+ for(let z=-60;z<=60;z+=12){addBox(-69.35,4.2,z,.22,8,.35,brass);addBox(69.35,4.2,z,.22,8,.35,brass)}
+ // Главный холл и проходы в жилые крылья.
+ wall(-23,0,1,140);wall(23,0,1,140);
+ // Открытые проёмы в боковые стены холла оставлены между сегментами.
+ // Левая часть: библиотека, кабинет, спальня, ванная и кладовая.
+ for(const z of [-48,-18,12,42]){wall(-46,z,46,1);wall(-46,z+15,46,1)}
+ // Правая часть: столовая, кухня, гостевая, мастерская и зимний сад.
+ for(const z of [-48,-18,12,42]){wall(46,z,46,1);wall(46,z+15,46,1)}
+ // Поперечные перегородки с дверными проёмами в каждом помещении.
+ for(const x of [-58,-34]){wall(x,-33,1,26);wall(x,0,1,26);wall(x,33,1,26)}
+ for(const x of [34,58]){wall(x,-33,1,26);wall(x,0,1,26);wall(x,33,1,26)}
+ // Центральная лестничная площадка и дальний зал.
+ wall(0,-53,46,1);wall(0,53,46,1);
+ // Обрамления дверей и двери, часть приоткрыта для навигации.
+ for(const x of [-46,-34,34,46])for(const z of [-48,-18,12,42]){
+  addBox(x,3.8,z,.18,7,.18,brass);
  }
- // Старые картины и тёплые бра по стенам.
- for(const z of [-48,-32,-16,0,16,32,48])for(const x of [-26,26]){
-  const lamp=new THREE.PointLight(0xffb76b,4,13);lamp.position.set(x*.96,4,z);scene.add(lamp);
-  const frame=new THREE.Mesh(new THREE.BoxGeometry(.12,2.1,1.5),new THREE.MeshStandardMaterial({color:0x59432e}));frame.position.set(x*.96,3.7,z);scene.add(frame);
+ // Ковры и центральная дорожка.
+ floor(0,0,10,112,mat(0x33262b));for(const z of [-48,-24,0,24,48])floor(0,z,18,8,rug);
+ // Декоративные колонны, основания и капители.
+ for(const x of [-18,18])for(const z of [-54,-36,-18,0,18,36,54]){
+  const c=new THREE.Mesh(new THREE.CylinderGeometry(.65,.85,8,12),darkWall);c.position.set(x,4,z);c.castShadow=true;scene.add(c);interiorWalls.push({x,z,w:2,d:2});
+  addBox(x,7.8,z,1.8,.35,1.8,brass);addBox(x,.25,z,1.8,.5,1.8,brass);
  }
- // Мебель и предметы для масштаба интерьера.
- for(const [x,z] of [[-42,-8],[42,-8],[-42,12],[42,12],[-43,48],[43,48]]){
-  const table=new THREE.Mesh(new THREE.BoxGeometry(7,1,3),new THREE.MeshStandardMaterial({color:0x302016}));table.position.set(x,.9,z);table.castShadow=true;scene.add(table);interiorWalls.push({x,z,w:7.5,d:3.5});
-  const legs=new THREE.Mesh(new THREE.BoxGeometry(6.5,1.8,.35),new THREE.MeshStandardMaterial({color:0x21170f}));legs.position.set(x,.4,z);scene.add(legs);
+ // Люстры и настенные светильники с разными оттенками.
+ for(const z of [-48,-24,0,24,48]){const l=light(0,7.5,z,0xffd39b,48,30);addBox(0,8.35,z,2.4,.18,2.4,brass);for(let a=0;a<4;a++){const dx=Math.cos(a*Math.PI/2)*1.25,dz=Math.sin(a*Math.PI/2)*1.25;addBox(dx,7.6,z+dz,.12,1.3,.12,brass)}}
+ for(const x of [-66,-26,26,66])for(const z of [-58,-30,0,30,58]){light(x,4.8,z,0xffb875,5,12);addBox(x,4.2,z,.3,1.2,.3,brass)}
+ // Мебель: диваны, столы, шкафы, кровати, книжные полки и кухонные стойки.
+ const bed=(x,z)=>{addBox(x,.55,z,6,1,9,wood,true);addBox(x,1.15,z-3.1,5.7,.35,2.1,mat(0xd0c3b4));addBox(x,1.18,z+1,5.6,.25,4.8,mat(0x66505b));addBox(x,1.5,z-3.2,5.8,.5,.5,mat(0xe0d5c7))};
+ const bookshelf=(x,z)=>{addBox(x,3,z,1,6,10,wood,true);for(let y=1;y<6;y+=1.35)addBox(x-.58,y,z,.18,.12,9.5,brass);for(let i=0;i<18;i++)addBox(x-.4,1.5+(i%4)*1.35,z-4.1+Math.floor(i/4)*1.8,.22,1,.65,mat([0x665044,0x394b50,0x655d42,0x513a49][i%4]))};
+ const table=(x,z,w=8,d=4)=>{addBox(x,1,z,w,.45,d,wood,true);for(const dx of [-w/2+.5,w/2-.5])for(const dz of [-d/2+.5,d/2-.5])addBox(x+dx,.48,z+dz,.35,.95,.35,darkWall)};
+ // Библиотека слева, кабинет и личные комнаты.
+ bookshelf(-65,-48);bookshelf(-65,-20);bookshelf(-27,-48);table(-48,-34,9,4);
+ addBox(-48,.8,-5,9,1.5,4,wood,true);addBox(-48,1.65,-5,9,.2,4,mat(0x49352b));
+ for(const x of [-59,-42])bed(x,22);
+ addBox(-62,2,47,5,4,2,wood,true);addBox(-29,2,47,5,4,2,wood,true);
+ // Столовая и кухня справа.
+ table(48,-46,12,6);for(const x of [43,48,53]){addBox(x,.7,-40,1.4,1.4,1.4,wood,true);addBox(x,1.5,-40,1.5,.18,1.5,mat(0x5c4436))}
+ addBox(64,1.1,-8,8,2.2,3,wood,true);addBox(64,2.35,-8,8,.25,3,mat(0x77716a));for(let x=61;x<=67;x+=3)addBox(x,2.7,-8,1.5,.5,1.5,mat(0x222326));
+ addBox(31,1.3,-4,4,2.6,12,mat(0x55575a),true);addBox(31,2.7,-4,4,.2,12,mat(0x8a8275));
+ // Гостиная: диваны, кресла, журнальный столик и камин.
+ addBox(48,.9,22,12,1.8,3,mat(0x51404a),true);addBox(48,1.7,23.5,12,1.2,.5,mat(0x51404a));addBox(40,.9,12,3,1.8,8,mat(0x51404a),true);table(51,12,5,3);
+ addBox(65,2,30,1,4,9,darkWall,true);addBox(64.3,1.4,30,.25,2.4,5,mat(0x5a3426));light(64,3,30,0xff7a36,9,8);
+ // Зимний сад и мастерская в дальнем крыле.
+ for(const z of [38,48,58]){const pane=new THREE.Mesh(new THREE.BoxGeometry(.12,5,7),new THREE.MeshStandardMaterial({color:0x53636a,metalness:.5,roughness:.25,transparent:true,opacity:.42}));pane.position.set(67,3,z);scene.add(pane)}
+ table(47,48,10,5);addBox(31,1.5,48,4,3,8,wood,true);
+ // Картины, панели, плинтусы и балки делают комнаты визуально насыщеннее.
+ for(const z of [-58,-38,-8,22,52])for(const x of [-68,-24,24,68]){
+  addBox(x,3.7,z,.16,2.8,3.8,brass);addBox(x,3.7,z,.2,2.4,3.3,mat(0x3c3438));
  }
- const chandelier=new THREE.PointLight(0xffd49a,140,42);chandelier.position.set(0,7,-4);scene.add(chandelier);
- camera.position.set(0,1.7,52);yaw=0;pitch=0;camera.rotation.set(0,0,0);
- toast('Что-то не так… Дом внутри намного больше, чем снаружи.');
+ for(let z=-60;z<=60;z+=10){addBox(0,8.55,z,138,.18,.22,darkWall)}
+ // Лестница в дальнем конце — декоративный подъём на закрытую галерею.
+ for(let i=0;i<9;i++)addBox(-8+i*.85,.18+i*.22,-61-i*.35,1.1,.35,7,wood,true);
+ light(0,8,-8,0xffd49a,105,46);light(-48,6,-34,0x9ca8d1,24,25);light(48,6,34,0x8eabc0,22,24);
+ camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);
+ toast('Что-то не так… За дверью оказался целый особняк.');
 }
 function movePlayer(dx,dz){
  const x=camera.position.x,z=camera.position.z;
