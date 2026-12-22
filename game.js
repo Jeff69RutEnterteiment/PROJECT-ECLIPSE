@@ -258,6 +258,17 @@ function updateMonster(dt){
   if(!blocked(monster.position.x,oz+sz)&&Math.hypot(monster.position.x-camera.position.x,oz+sz-camera.position.z)>1.35)monster.position.z+=sz;
   monster.rotation.y=Math.atan2(camera.position.x-monster.position.x,camera.position.z-monster.position.z);
  }
+ // Если монстр приблизился вплотную, игрок проигрывает миссию.
+ const closeX=camera.position.x-monster.position.x,closeZ=camera.position.z-monster.position.z;
+ if(Math.hypot(closeX,closeZ)<1.8)loseMission();
+}
+function loseMission(){
+ if(missionWon)return;
+ missionWon=true;started=false;
+ if(document.pointerLockElement)document.exitPointerLock();
+ const step=$('mission-step');if(step)step.textContent='Миссия провалена: монстр тебя поймал. Вернись в меню и попробуй снова.';
+ toast('ТЫ ПОЙМАН. МИССИЯ ПРОВАЛЕНА.');
+ const panel=$('mission');if(panel)panel.classList.remove('complete');
 }
 function takePhoto(){
  if(!insideInterior){toast('Сначала войди в дом.');return}
