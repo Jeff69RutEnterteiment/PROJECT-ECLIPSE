@@ -188,18 +188,38 @@ function addAnomaly(name,x,y,z,kind=0){
 }
 function createMonster(){
  monster=new THREE.Group();monster.position.set(0,0,-35);scene.add(monster);
- const dark=new THREE.MeshStandardMaterial({color:0x090b0d,roughness:1});
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,1.4,4,8),dark);body.position.y=1.35;monster.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),dark);head.position.y=2.55;monster.add(head);
- for(const x of [-.16,.16]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:0xc9d9c8}));eye.position.set(x,2.58,-.37);monster.add(eye)}
- monster.userData={anomaly:true,name:'Неизвестная фигура',photographed:false};anomalyTargets.push(monster);
+ const hide=new THREE.MeshStandardMaterial({color:0x171b18,roughness:.96}),ridge=new THREE.MeshStandardMaterial({color:0x30332b,roughness:1}),bone=new THREE.MeshStandardMaterial({color:0x887d66,roughness:.8}),hoof=new THREE.MeshStandardMaterial({color:0x090b0a,roughness:.65}),eyeMat=new THREE.MeshStandardMaterial({color:0xc9d9a0,emissive:0x82934b,emissiveIntensity:1.8});
+ const part=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;monster.add(m);return m};
+ part(new THREE.CapsuleGeometry(.48,1.45,6,12),hide,0,1.65,0);
+ part(new THREE.SphereGeometry(.57,16,12),ridge,0,2.25,-.02).scale.set(1.15,.72,.72);
+ part(new THREE.CylinderGeometry(.2,.34,1.05,12),hide,0,2.85,-.12,-.22);
+ part(new THREE.SphereGeometry(.42,16,12),hide,0,3.38,-.3).scale.set(.8,.82,1.08);
+ part(new THREE.ConeGeometry(.25,.78,12),ridge,0,3.18,-.78,Math.PI/2).scale.set(1,.75,1);
+ part(new THREE.SphereGeometry(.19,12,10),hoof,0,3.22,-1.05).scale.set(1,.7,1.2);
+ for(const x of [-.24,.24]){part(new THREE.SphereGeometry(.095,12,10),eyeMat,x,3.48,-.64);part(new THREE.ConeGeometry(.13,.5,8),hide,x*1.65,3.72,-.16,-.35,0,x<0?-.28:.28)}
+ for(const side of [-1,1]){
+  let x=side*.25,y=3.68,z=-.18;const segments=[[.12,.42,-.02],[.32,.38,-.03],[.22,.34,-.08],[.35,.24,-.1],[.18,.34,.02]];
+  for(let i=0;i<segments.length;i++){const [dx,dy,dz]=segments[i],nx=x+side*dx,ny=y+dy,nz=z+dz,a=new THREE.Vector3(x,y,z),b=new THREE.Vector3(nx,ny,nz),v=b.clone().sub(a);const m=part(new THREE.CylinderGeometry(Math.max(.025,.085-i*.012),.105-i*.012,v.length(),7),bone,(x+nx)/2,(y+ny)/2,(z+nz)/2);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());x=nx;y=ny;z=nz}
+  for(let i=0;i<3;i++){const bx=side*(.43+i*.2),by=4.05+i*.22,a=new THREE.Vector3(bx,by,-.22),b=new THREE.Vector3(bx+side*.18,by+.48,-.25),v=b.clone().sub(a);const m=part(new THREE.CylinderGeometry(.018,.055,v.length(),7),bone,a.x+v.x/2,a.y+v.y/2,a.z+v.z/2);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize())}
+ }
+ for(const side of [-1,1]){part(new THREE.CapsuleGeometry(.13,.95,4,8),hide,side*.57,1.9,-.08,0,0,side*-.22);part(new THREE.SphereGeometry(.17,10,8),ridge,side*.72,1.28,-.22);for(let f=0;f<3;f++)part(new THREE.ConeGeometry(.045,.3,6),hoof,side*(.63+f*.1),1.08,-.32)}
+ for(const side of [-1,1]){part(new THREE.CapsuleGeometry(.19,.85,5,8),hide,side*.27,.62,.03,0,0,side*.08);part(new THREE.SphereGeometry(.23,10,8),ridge,side*.27,.18,-.08);part(new THREE.BoxGeometry(.24,.22,.38),hoof,side*.27,.1,-.2);part(new THREE.BoxGeometry(.1,.18,.28),hoof,side*.4,.09,-.21)}
+ for(let i=0;i<6;i++)part(new THREE.ConeGeometry(.12,.42,7),bone,0,2.25-i*.27,.43,.65);
+ monster.userData={anomaly:true,name:'Оленья фигура',photographed:false};anomalyTargets.push(monster);
 }
+
 const monsterPatrol=[
  new THREE.Vector3(-48,0,-34),new THREE.Vector3(-50,0,22),
  new THREE.Vector3(48,0,-46),new THREE.Vector3(48,0,48),
  new THREE.Vector3(0,0,52),new THREE.Vector3(0,0,-48)
 ];
 let monsterPatrolIndex=0,monsterAlert=0,monsterLastSeen=new THREE.Vector3();
+let scareCooldown=18,scareActive=false,scareTimer=null;
+function triggerScare(message='НЕ ОБОРАЧИВАЙСЯ'){
+ if(scareActive||!started||!insideInterior)return;scareActive=true;const overlay=$('scare-overlay'),label=$('scare-message');if(label)label.textContent=message;overlay?.classList.add('active');
+ try{if(ambient?.state==='running'){const osc=ambient.createOscillator(),gain=ambient.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(92,ambient.currentTime);osc.frequency.exponentialRampToValueAtTime(38,ambient.currentTime+.55);gain.gain.setValueAtTime(.0001,ambient.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ambient.currentTime+.04);gain.gain.exponentialRampToValueAtTime(.0001,ambient.currentTime+.7);osc.connect(gain);gain.connect(ambient.destination);osc.start();osc.stop(ambient.currentTime+.72)}}catch(e){}
+ clearTimeout(scareTimer);scareTimer=setTimeout(()=>{overlay?.classList.remove('active');scareActive=false},720);
+}
 function setupMission(){
  photographed=0;missionWon=false;anomalyTargets=[];exitTarget=null;
  // Аномалии разбросаны по разным крыльям особняка, а не собраны у холла.
@@ -252,12 +272,13 @@ function updateMonster(dt){
  }
  const gx=goal.x-monster.position.x,gz=goal.z-monster.position.z,len=Math.hypot(gx,gz);
  if(len>.15){
-  const speed=monsterAlert>.12?3.05:1.05,step=Math.min(len,speed*dt);
+  const speed=monsterAlert>.12?4.65:1.05,step=Math.min(len,speed*dt);
   const sx=gx/len*step,sz=gz/len*step,ox=monster.position.x,oz=monster.position.z;
   if(!blocked(ox+sx,oz)&&Math.hypot(ox+sx-camera.position.x,oz-camera.position.z)>1.35)monster.position.x+=sx;
   if(!blocked(monster.position.x,oz+sz)&&Math.hypot(monster.position.x-camera.position.x,oz+sz-camera.position.z)>1.35)monster.position.z+=sz;
   monster.rotation.y=Math.atan2(camera.position.x-monster.position.x,camera.position.z-monster.position.z);
  }
+ if(monsterAlert>.12&&Math.random()<dt*.012)triggerScare('ОН УЖЕ РЯДОМ');
  // Если монстр приблизился вплотную, игрок проигрывает миссию.
  const closeX=camera.position.x-monster.position.x,closeZ=camera.position.z-monster.position.z;
  if(Math.hypot(closeX,closeZ)<1.8)loseMission();
@@ -308,8 +329,8 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
-function startGame(){if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.42)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ'][Math.floor(Math.random()*3)]);scareCooldown=24+Math.random()*22}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
+function startGame(){scareCooldown=16;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
 $('multiplayer').addEventListener('click',()=>showInfo('МУЛЬТИПЛЕЕР','Сетевой режим запланирован. Здесь появятся комнаты, приглашения друзей и синхронизация игроков. Сейчас доступен одиночный прототип.'));
