@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070b0d">
+  <meta name="description" content="PROJECT: ECLIPSE — атмосферный survival horror.">
+  <title>PROJECT: ECLIPSE</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+  </script>
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <main id="menu-screen" class="screen">
+    <div class="menu-layout">
+      <section class="brand-block">
+        <div class="eyebrow">AN UNKNOWN SIGNAL // 1987</div>
+        <h1><span>PROJECT:</span><br>ECLIPSE</h1>
+        <div class="line"></div>
+        <p class="tagline">Когда свет исчезает,<br>лес начинает наблюдать.</p>
+        <nav class="menu">
+          <button id="new-game" class="menu-button primary">НАЧАТЬ ИССЛЕДОВАНИЕ <span>01</span></button>
+          <button id="multiplayer" class="menu-button">МУЛЬТИПЛЕЕР <span>02</span></button>
+          <button id="open-settings" class="menu-button">НАСТРОЙКИ <span>03</span></button>
+          <button id="about" class="menu-button">О ПРОЕКТЕ <span>04</span></button>
+        </nav>
+        <div class="build">EARLY ACCESS PROTOTYPE <i></i> BUILD 0.2</div>
+      </section>
+      <aside class="signal">
+        <div class="signal-top">FIELD REPORT / 07</div>
+        <div class="signal-mark">E</div>
+        <p>СИГНАЛ ОБНАРУЖЕН</p>
+        <small>КООРДИНАТЫ НЕИЗВЕСТНЫ</small>
+      </aside>
+    </div>
+  </main>
+
+  <section id="settings-screen" class="screen modal hidden">
+    <div class="panel">
+      <div class="panel-kicker">SYSTEM CONFIGURATION</div>
+      <h2>НАСТРОЙКИ</h2>
+      <label class="setting">Чувствительность мыши <output id="sens-value">1.5</output>
+        <input id="sensitivity" type="range" min="0.5" max="4" step="0.1" value="1.5">
+      </label>
+      <label class="setting">Громкость окружения <output id="volume-value">25%</output>
+        <input id="volume" type="range" min="0" max="100" step="5" value="25">
+      </label>
+      <label class="setting">Скорость ходьбы <output id="speed-value">2.0</output>
+        <input id="walk-speed" type="range" min="1" max="3.5" step="0.1" value="2">
+      </label>
+      <div class="actions"><button id="save-settings" class="action-button">СОХРАНИТЬ</button><button class="action-button secondary back">НАЗАД</button></div>
+    </div>
+  </section>
+
+  <section id="info-screen" class="screen modal hidden">
+    <div class="panel">
+      <div class="panel-kicker">PROJECT ARCHIVE</div><h2 id="info-title">О ПРОЕКТЕ</h2>
+      <p id="info-copy">PROJECT: ECLIPSE — атмосферный survival horror в стилизованном 3D-мире.</p>
+      <div class="actions"><button class="action-button back">НАЗАД</button></div>
+    </div>
+  </section>
+
+  <div id="hud" class="hud hidden">
+    <div id="status">ФОНАРИК: ВКЛЮЧЁН</div><div class="crosshair"></div>
+    <div class="hint">WASD — движение <b>SHIFT</b> — бег <b>CTRL</b> — присесть <b>F</b> — фонарик <b>ESC</b> — меню</div>
+  </div>
+  <div class="vignette"></div>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>
