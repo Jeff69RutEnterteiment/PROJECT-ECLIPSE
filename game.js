@@ -130,6 +130,9 @@ async function leaveMultiplayer(){
 }
 function updateRemoteAvatars(dt){
  for(const item of remotePlayers.values()){
+  // Scene transitions rebuild the world with scene.clear(). Reattach remote avatars
+  // here as a persistent invariant, not only once during enterInterior().
+  if(item.object.parent!==scene)scene.add(item.object);
   const motion=item.object.userData;
   const root=item.object.position;
   // Render slightly ahead of the latest snapshot using measured velocity; cap prediction to avoid overshoot.
