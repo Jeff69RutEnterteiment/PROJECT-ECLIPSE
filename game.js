@@ -208,10 +208,16 @@ function createMonster(){
  monster.userData={anomaly:true,name:'Оленья фигура',photographed:false};anomalyTargets.push(monster);
 }
 
+// Маршрут проходит по открытым коридорам, а не сквозь мебель и комнаты.
 const monsterPatrol=[
- new THREE.Vector3(-48,0,-34),new THREE.Vector3(-50,0,22),
- new THREE.Vector3(48,0,-46),new THREE.Vector3(48,0,48),
- new THREE.Vector3(0,0,52),new THREE.Vector3(0,0,-48)
+ new THREE.Vector3(0,0,-62),new THREE.Vector3(0,0,-42),
+ new THREE.Vector3(0,0,-18),new THREE.Vector3(0,0,8),
+ new THREE.Vector3(0,0,34),new THREE.Vector3(0,0,60),
+ new THREE.Vector3(27,0,60),new THREE.Vector3(27,0,30),
+ new THREE.Vector3(27,0,0),new THREE.Vector3(27,0,-30),
+ new THREE.Vector3(27,0,-60),new THREE.Vector3(-27,0,-60),
+ new THREE.Vector3(-27,0,-30),new THREE.Vector3(-27,0,0),
+ new THREE.Vector3(-27,0,30),new THREE.Vector3(-27,0,60)
 ];
 let monsterPatrolIndex=0,monsterAlert=0,monsterLastSeen=new THREE.Vector3();
 let scareCooldown=18,scareActive=false,scareTimer=null;
@@ -272,11 +278,23 @@ function updateMonster(dt){
  }
  const gx=goal.x-monster.position.x,gz=goal.z-monster.position.z,len=Math.hypot(gx,gz);
  if(len>.15){
-  const speed=monsterAlert>.12?4.65:1.05,step=Math.min(len,speed*dt);
+  const chasing=monsterAlert>.12;
+  const speed=chasing?4.65:1.45,step=Math.min(len,speed*dt);
   const sx=gx/len*step,sz=gz/len*step,ox=monster.position.x,oz=monster.position.z;
-  if(!blocked(ox+sx,oz)&&Math.hypot(ox+sx-camera.position.x,oz-camera.position.z)>1.35)monster.position.x+=sx;
-  if(!blocked(monster.position.x,oz+sz)&&Math.hypot(monster.position.x-camera.position.x,oz+sz-camera.position.z)>1.35)monster.position.z+=sz;
-  monster.rotation.y=Math.atan2(camera.position.x-monster.position.x,camera.position.z-monster.position.z);
+  const safe=(x,z)=>!blocked(x,z)&&(!chasing||Math.hypot(x-camera.position.x,z-camera.position.z)>1.35);
+  // Попытка идти прямо; если мебель или стена мешает, обходит её по свободной оси.
+  let moved=false;
+  if(safe(ox+sx,oz)&&safe(ox+sx,oz+sz)){monster.position.x=ox+sx;monster.position.z=oz+sz;moved=true}
+  if(!moved&&safe(ox+sx,oz)){monster.position.x=ox+sx;moved=true}
+  if(!moved&&safe(ox,oz+sz)){monster.position.z=oz+sz;moved=true}
+  if(!moved){
+   // Не застревает на недостижимой точке патруля: переключается на следующую.
+   if(!chasing){monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length}
+  }
+  // Модель оленя смотрит вдоль -Z; разворачиваем морду по направлению движения/цели.
+  const faceX=chasing?camera.position.x-monster.position.x:gx;
+  const faceZ=chasing?camera.position.z-monster.position.z:gz;
+  monster.rotation.y=Math.atan2(-faceX,-faceZ);
  }
  if(monsterAlert>.12&&Math.random()<dt*.012)triggerScare('ОН УЖЕ РЯДОМ');
  // Если монстр приблизился вплотную, игрок проигрывает миссию.
