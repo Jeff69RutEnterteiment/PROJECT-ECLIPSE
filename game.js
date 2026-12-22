@@ -166,10 +166,75 @@ function enterInterior(){
  // Небольшие коврики в проходах и напольные световые акценты.
  for(const [x,z] of [[-48,-20],[-48,12],[-48,42],[48,-20],[48,12],[48,42]])floor(x,z,10,6,mat(0x49353b));
  for(const x of [-20,20])for(const z of [-56,-28,0,28,56]){const glow=light(x,.35,z,0x8b9bc2,1.5,5);glow.castShadow=false}
- camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);
+ camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);setupMission();
  toast('Что-то не так… За дверью оказался целый особняк.');
 }
+
+let photographed=0,anomalyTargets=[],exitTarget=null,missionWon=false,monster=null;
+const raycaster=new THREE.Raycaster();
+function updateMission(){
+ const count=$('mission-count'),step=$('mission-step'),panel=$('mission');
+ if(count)count.textContent='Аномалии сфотографированы: '+photographed+' / 5';
+ if(photographed>=5){panel?.classList.add('complete');if(step)step.textContent='Доказательства собраны. Найди переместившийся выход и подойди к нему.'}
+}
+function addAnomaly(name,x,y,z,kind=0){
+ const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
+ const glow=new THREE.PointLight(0x9bd5c2,3,9);glow.position.set(0,1,0);group.add(glow);
+ const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,1),new THREE.MeshStandardMaterial({color:kind%2?0x8e627e:0x9cb6a6,emissive:0x243b35,roughness:.3,metalness:.2}));
+ core.position.y=1.25;group.add(core);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.9,.035,8,32),new THREE.MeshBasicMaterial({color:0xb8d6c7}));ring.position.y=1.25;group.add(ring);
+ const plinth=new THREE.Mesh(new THREE.CylinderGeometry(.65,.8,.55,12),new THREE.MeshStandardMaterial({color:0x29242a,roughness:.7}));plinth.position.y=.25;group.add(plinth);
+ group.userData={anomaly:true,name,photographed:false};anomalyTargets.push(group);
+}
+function createMonster(){
+ monster=new THREE.Group();monster.position.set(0,0,-35);scene.add(monster);
+ const dark=new THREE.MeshStandardMaterial({color:0x090b0d,roughness:1});
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,1.4,4,8),dark);body.position.y=1.35;monster.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),dark);head.position.y=2.55;monster.add(head);
+ for(const x of [-.16,.16]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:0xc9d9c8}));eye.position.set(x,2.58,-.37);monster.add(eye)}
+ monster.userData={anomaly:true,name:'Неизвестная фигура',photographed:false};anomalyTargets.push(monster);
+}
+function setupMission(){
+ photographed=0;missionWon=false;anomalyTargets=[];exitTarget=null;
+ addAnomaly('Парящий предмет',-10,0,-12,0);
+ addAnomaly('Искажённая картина',10,0,-20,1);
+ addAnomaly('Невозможная тень',-10,0,8,2);
+ addAnomaly('Светящийся след',10,0,28,3);
+ createMonster();updateMission();
+}
+function takePhoto(){
+ if(!insideInterior){toast('Сначала войди в дом.');return}
+ if(missionWon)return;
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=raycaster.intersectObjects(anomalyTargets,true);
+ let target=null;
+ for(const hit of hits){let o=hit.object;while(o&& !o.userData.anomaly)o=o.parent;if(o?.userData.anomaly){target=o;break}}
+ if(target&&!target.userData.photographed&&hits[0].distance<16){
+  target.userData.photographed=true;photographed++;toast('ФОТО СОХРАНЕНО: '+target.userData.name);updateMission();
+  if(photographed===5)relocateExit();
+  return;
+ }
+ if(exitTarget&&photographed>=5&&camera.position.distanceTo(exitTarget.position)<5){finishMission();return}
+ toast('Наведи прицел на аномалию или подойди к выходу.');
+}
+function relocateExit(){
+ const choices=[new THREE.Vector3(-58,0,58),new THREE.Vector3(58,0,-58),new THREE.Vector3(0,0,-62)];
+ const p=choices[Math.floor(Math.random()*choices.length)];
+ exitTarget=new THREE.Group();exitTarget.position.copy(p);scene.add(exitTarget);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(2.2,.16,10,40),new THREE.MeshBasicMaterial({color:0x8fd8c2}));ring.position.y=2.2;exitTarget.add(ring);
+ const beam=new THREE.PointLight(0x83d8c0,18,24);beam.position.y=2.5;exitTarget.add(beam);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2,.25,20),new THREE.MeshStandardMaterial({color:0x35443d,emissive:0x15251d}));base.position.y=.15;exitTarget.add(base);
+ toast('Выход переместился! Ищи зелёное свечение и доберись до него.');
+ $('mission-step').textContent='Выход переместился. Ищи зелёное кольцо и нажми E рядом с ним.';
+}
+function finishMission(){
+ missionWon=true;started=false;if(document.pointerLockElement)document.exitPointerLock();
+ $('mission-step').textContent='Миссия выполнена: доказательства собраны, ты выбрался из дома.';
+ toast('ТЫ СБЕЖАЛ. ДОКАЗАТЕЛЬСТВА СОХРАНЕНЫ.');
+ const panel=$('mission');if(panel)panel.classList.add('complete');
+}
 function movePlayer(dx,dz){
+ if(insideInterior&&exitTarget&&photographed>=5&&camera.position.distanceTo(exitTarget.position)<3.2){finishMission();return}
  const x=camera.position.x,z=camera.position.z;
  if(!insideInterior&&x+dx>-1.35&&x+dx<1.35&&z>-19.4&&z+dz<=-19.4&&dz<0){enterInterior();return}
  if(!blocked(x+dx,z))camera.position.x+=dx;
@@ -186,7 +251,7 @@ $('open-settings').addEventListener('click',()=>{$('menu-screen').classList.add(
 document.querySelectorAll('.back').forEach(b=>b.addEventListener('click',()=>{$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden')}));
 const ranges=[['sensitivity','sens-value',v=>Number(v).toFixed(1)],['volume','volume-value',v=>v+'%'],['walk-speed','speed-value',v=>Number(v).toFixed(1)]];for(const [id,out,fmt] of ranges)$(id).addEventListener('input',e=>$(out).textContent=fmt(e.target.value));
 $('save-settings').addEventListener('click',()=>{sensitivity=Number($('sensitivity').value);volume=Number($('volume').value)/100;walkSpeed=Number($('walk-speed').value);if(ambientGain)ambientGain.gain.value=volume*.12;$('settings-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden');toast('Настройки сохранены')});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyF'&&started)flashlight.visible=!flashlight.visible;if(e.code==='Escape'&&started)returnMenu()});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyF'&&started)flashlight.visible=!flashlight.visible;if(e.code==='KeyE'&&started)takePhoto();if(e.code==='Escape'&&started)returnMenu()});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(started&&document.pointerLockElement===renderer?.domElement){yaw-=e.movementX*.002*sensitivity;pitch-=e.movementY*.002*sensitivity;pitch=Math.max(-1.5,Math.min(1.5,pitch))}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started)returnMenu()});
