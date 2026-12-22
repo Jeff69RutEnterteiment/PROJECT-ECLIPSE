@@ -255,51 +255,64 @@ function monsterSeesFlashlight(){
  }
  return false;
 }
+let monsterRoute=[],monsterRouteTimer=0;
+function findMonsterRoute(goal){
+ const cell=2,limit=34;
+ const toCell=(v)=>Math.max(0,Math.min(limit,Math.round((v+68)/cell)));
+ const sx=toCell(monster.position.x),sz=toCell(monster.position.z);
+ const tx=toCell(goal.x),tz=toCell(goal.z);
+ const id=(x,z)=>z*(limit+1)+x;
+ const open=(x,z)=>!blocked(x*cell-68,z*cell-68);
+ const targetId=id(tx,tz),queue=[id(sx,sz)],prev=new Int32Array((limit+1)*(limit+1));prev.fill(-2);prev[queue[0]]=-1;
+ let found=-1,head=0;
+ while(head<queue.length){
+  const cur=queue[head++];if(cur===targetId){found=cur;break}
+  const x=cur%(limit+1),z=Math.floor(cur/(limit+1));
+  for(const [nx,nz] of [[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
+   if(nx<0||nz<0||nx>limit||nz>limit||!open(nx,nz))continue;
+   const next=id(nx,nz);if(prev[next]!==-2)continue;prev[next]=cur;queue.push(next);
+  }
+ }
+ if(found<0)return [];
+ const path=[];for(let cur=found;cur!==-1;cur=prev[cur])path.push(new THREE.Vector3((cur%(limit+1))*cell-68,0,Math.floor(cur/(limit+1))*cell-68));
+ path.reverse();return path;
+}
 function updateMonster(dt){
  if(!monster||!insideInterior||missionWon)return;
- const dx=camera.position.x-monster.position.x,dz=camera.position.z-monster.position.z;
- const distance=Math.hypot(dx,dz);
- // Фонарик выдаёт позицию игрока, только если узкий луч попал прямо в монстра.
+ const distance=Math.hypot(camera.position.x-monster.position.x,camera.position.z-monster.position.z);
  const illuminated=monsterSeesFlashlight();
- if(illuminated){
-  monsterAlert=1;
-  monsterLastSeen.copy(camera.position);
- }else if(distance<23){
-  monsterAlert=Math.min(1,monsterAlert+dt*1.4);
-  monsterLastSeen.copy(camera.position);
- }else monsterAlert=Math.max(0,monsterAlert-dt*.18);
+ if(illuminated){monsterAlert=1;monsterLastSeen.copy(camera.position)}
+ else if(distance<23){monsterAlert=Math.min(1,monsterAlert+dt*1.4);monsterLastSeen.copy(camera.position)}
+ else monsterAlert=Math.max(0,monsterAlert-dt*.18);
  let goal;
  if(monsterAlert>.12)goal=monsterLastSeen;
  else{
-  const patrolGoal=monsterPatrol[monsterPatrolIndex];
-  if(Math.hypot(patrolGoal.x-monster.position.x,patrolGoal.z-monster.position.z)<2.2)
-   monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length;
   goal=monsterPatrol[monsterPatrolIndex];
- }
- const gx=goal.x-monster.position.x,gz=goal.z-monster.position.z,len=Math.hypot(gx,gz);
- if(len>.15){
-  const chasing=monsterAlert>.12;
-  const speed=chasing?4.65:1.45,step=Math.min(len,speed*dt);
-  const sx=gx/len*step,sz=gz/len*step,ox=monster.position.x,oz=monster.position.z;
-  const safe=(x,z)=>!blocked(x,z)&&(!chasing||Math.hypot(x-camera.position.x,z-camera.position.z)>1.35);
-  // Попытка идти прямо; если мебель или стена мешает, обходит её по свободной оси.
-  let moved=false;
-  if(safe(ox+sx,oz)&&safe(ox+sx,oz+sz)){monster.position.x=ox+sx;monster.position.z=oz+sz;moved=true}
-  if(!moved&&safe(ox+sx,oz)){monster.position.x=ox+sx;moved=true}
-  if(!moved&&safe(ox,oz+sz)){monster.position.z=oz+sz;moved=true}
-  if(!moved){
-   // Не застревает на недостижимой точке патруля: переключается на следующую.
-   if(!chasing){monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length}
+  if(Math.hypot(goal.x-monster.position.x,goal.z-monster.position.z)<2.4){
+   monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length;
+   goal=monsterPatrol[monsterPatrolIndex];
   }
-  // Модель оленя смотрит вдоль -Z; разворачиваем морду по направлению движения/цели.
-  const faceX=chasing?camera.position.x-monster.position.x:gx;
-  const faceZ=chasing?camera.position.z-monster.position.z:gz;
-  monster.rotation.y=Math.atan2(-faceX,-faceZ);
+ }
+ monsterRouteTimer-=dt;
+ if(monsterRouteTimer<=0||!monsterRoute.length){
+  monsterRoute=findMonsterRoute(goal);monsterRouteTimer=.45;
+  if(!monsterRoute.length&&monsterAlert<=.12)monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length;
+ }
+ let waypoint=monsterRoute.length>1?monsterRoute[1]:goal;
+ if(monsterRoute.length&&Math.hypot(waypoint.x-monster.position.x,waypoint.z-monster.position.z)<.65){
+  monsterRoute.shift();waypoint=monsterRoute.length>1?monsterRoute[1]:goal;
+ }
+ const vx=waypoint.x-monster.position.x,vz=waypoint.z-monster.position.z,len=Math.hypot(vx,vz);
+ if(len>.08){
+  const speed=monsterAlert>.12?4.65:1.45,step=Math.min(len,speed*dt);
+  const oldX=monster.position.x,oldZ=monster.position.z;
+  monster.position.x+=vx/len*step;monster.position.z+=vz/len*step;
+  const movedX=monster.position.x-oldX,movedZ=monster.position.z-oldZ;
+  // Морда модели направлена вдоль локальной оси -Z; поворот вычисляется по фактическому движению.
+  if(Math.hypot(movedX,movedZ)>.001)monster.rotation.y=Math.atan2(-movedX,-movedZ);
  }
  if(monsterAlert>.12&&Math.random()<dt*.012)triggerScare('ОН УЖЕ РЯДОМ');
- // Если монстр приблизился вплотную, игрок проигрывает миссию.
- const closeX=camera.position.x-monster.position.x,closeZ=camera.position.z-monster.position.z;
- if(Math.hypot(closeX,closeZ)<1.8)loseMission();
+ if(distance<1.8)loseMission();
 }
 function loseMission(){
  if(missionWon)return;
