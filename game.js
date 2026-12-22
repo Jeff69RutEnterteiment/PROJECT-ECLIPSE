@@ -80,25 +80,36 @@ function makeRemoteAvatar(){
  group.userData.actions=actions;
  group.userData.animState='idle';
  group.userData.target=new THREE.Vector3();
- group.userData.lastPosition=new THREE.Vector3();
+ group.userData.velocity=new THREE.Vector3();
+ group.userData.snapshotTime=0;
  return group;
 }
 function updateRemotePlayer(data){
  if(!scene||!data.id||!Number.isFinite(data.x)||!Number.isFinite(data.z))return;
  let item=remotePlayers.get(data.id);
  if(!item){const object=makeRemoteAvatar();scene.add(object);item={object,name:data.name||'Игрок',lastSeen:Date.now()};remotePlayers.set(data.id,item)}
- item.name=data.name||item.name;item.lastSeen=Date.now();
- // Remote avatar is positioned at ground level; data.y is the camera height, not the player's feet.
- const target=item.object.userData.target;
- const moved=Math.hypot(data.x-target.x,data.z-target.z)>.035;
- const nextState=moved?'walk':'idle';
- if(item.object.userData.animState!==nextState){
-  const actions=item.object.userData.actions;
-  actions[item.object.userData.animState]?.fadeOut(.12);
-  actions[nextState].reset().fadeIn(.12).play();
-  item.object.userData.animState=nextState;
+ item.name=data.name||item.name;
+ const now=performance.now();
+ item.lastSeen=Date.now();
+ // Estimate movement from consecutive network snapshots so rendering can compensate for packet delay.
+ const motion=item.object.userData;
+ if(motion.snapshotTime&&now>motion.snapshotTime){
+  const elapsed=Math.max(.016,Math.min(.25,(now-motion.snapshotTime)/1000));
+  motion.velocity.set((data.x-motion.target.x)/elapsed,0,(data.z-motion.target.z)/elapsed);
+  const speed=Math.hypot(motion.velocity.x,motion.velocity.z);
+  if(speed>8)motion.velocity.multiplyScalar(8/speed);
  }
- target.set(data.x,0,data.z);
+ motion.snapshotTime=now;
+ // Remote avatar is positioned at ground level; data.y is the camera height, not the player's feet.
+ const moved=Math.hypot(data.x-motion.target.x,data.z-motion.target.z)>.035;
+ const nextState=moved?'walk':'idle';
+ if(motion.animState!==nextState){
+  const actions=motion.actions;
+  actions[motion.animState]?.fadeOut(.08);
+  actions[nextState].reset().fadeIn(.08).play();
+  motion.animState=nextState;
+ }
+ motion.target.set(data.x,0,data.z);
  item.object.rotation.y=Number(data.yaw)||0;
 }
 function startMultiplayerSync(){
@@ -119,14 +130,17 @@ async function leaveMultiplayer(){
 }
 function updateRemoteAvatars(dt){
  for(const item of remotePlayers.values()){
-  const target=item.object.userData.target;
+  const motion=item.object.userData;
   const root=item.object.position;
-  const dx=target.x-root.x,dz=target.z-root.z;
+  // Render slightly ahead of the latest snapshot using measured velocity; cap prediction to avoid overshoot.
+  const age=motion.snapshotTime?Math.max(0,Math.min(.12,(performance.now()-motion.snapshotTime)/1000)):0;
+  const px=motion.target.x+motion.velocity.x*age;
+  const pz=motion.target.z+motion.velocity.z*age;
+  const dx=px-root.x,dz=pz-root.z;
   const distance=Math.hypot(dx,dz);
-  // Snap only after a large discontinuity (late join/teleport); otherwise smooth at a higher response rate.
-  if(distance>4){root.x=target.x;root.z=target.z;}
-  else{const blend=1-Math.exp(-22*dt);root.x+=dx*blend;root.z+=dz*blend;}
-  item.object.userData.mixer.update(dt);
+  if(distance>5){root.x=px;root.z=pz;}
+  else{const blend=1-Math.exp(-38*dt);root.x+=dx*blend;root.z+=dz*blend;}
+  motion.mixer.update(dt);
  }
 }
 function toast(message){$('toast').textContent=message;$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.display='none',2600)}
