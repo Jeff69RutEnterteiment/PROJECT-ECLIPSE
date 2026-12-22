@@ -402,18 +402,9 @@ function createMonster(){
  monster.userData={anomaly:true,name:'Оленья фигура',photographed:false};anomalyTargets.push(monster);
 }
 
-// Маршрут проходит по открытым коридорам, а не сквозь мебель и комнаты.
-const monsterPatrol=[
- new THREE.Vector3(0,0,-62),new THREE.Vector3(0,0,-42),
- new THREE.Vector3(0,0,-18),new THREE.Vector3(0,0,8),
- new THREE.Vector3(0,0,34),new THREE.Vector3(0,0,60),
- new THREE.Vector3(27,0,60),new THREE.Vector3(27,0,30),
- new THREE.Vector3(27,0,0),new THREE.Vector3(27,0,-30),
- new THREE.Vector3(27,0,-60),new THREE.Vector3(-27,0,-60),
- new THREE.Vector3(-27,0,-30),new THREE.Vector3(-27,0,0),
- new THREE.Vector3(-27,0,30),new THREE.Vector3(-27,0,60)
-];
-let monsterPatrolIndex=0,monsterAlert=0,monsterLastSeen=new THREE.Vector3();
+// Свободное блуждание по доступным клеткам всего особняка.
+let monsterWanderGoal=null,monsterWanderPickTimer=0,monsterPauseTimer=0;
+let monsterAlert=0,monsterLastSeen=new THREE.Vector3();
 let scareCooldown=8,scareActive=false,scareTimer=null;
 function triggerScare(message='НЕ ОБОРАЧИВАЙСЯ'){
  if(scareActive||!started||!insideInterior)return;scareActive=true;const overlay=$('scare-overlay'),label=$('scare-message');if(label)label.textContent=message;overlay?.classList.add('active');
@@ -427,7 +418,7 @@ function setupMission(){
  addAnomaly('Искажённая картина',-50,0,22,1);
  addAnomaly('Невозможная тень',48,0,-46,2);
  addAnomaly('Светящийся след',48,0,48,3);
- createMonster();monsterPatrolIndex=0;monsterAlert=0;monsterLastSeen.copy(camera.position);updateMission();
+ createMonster();monsterWanderGoal=null;monsterWanderPickTimer=0;monsterPauseTimer=0;monsterAlert=0;monsterLastSeen.copy(camera.position);updateMission();
 }
 function monsterSeesFlashlight(){
  if(!flashlight?.visible||!monster)return false;
@@ -479,18 +470,32 @@ function updateMonster(dt){
  else if(distance<23){monsterAlert=Math.min(1,monsterAlert+dt*1.4);monsterLastSeen.copy(camera.position)}
  else monsterAlert=Math.max(0,monsterAlert-dt*.18);
  let goal;
- if(monsterAlert>.12)goal=monsterLastSeen;
- else{
-  goal=monsterPatrol[monsterPatrolIndex];
-  if(Math.hypot(goal.x-monster.position.x,goal.z-monster.position.z)<2.4){
-   monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length;
-   goal=monsterPatrol[monsterPatrolIndex];
+ if(monsterAlert>.12){
+  goal=monsterLastSeen;
+  monsterPauseTimer=0;
+ }else{
+  monsterWanderPickTimer-=dt;
+  const reached=monsterWanderGoal&&Math.hypot(monsterWanderGoal.x-monster.position.x,monsterWanderGoal.z-monster.position.z)<2.2;
+  if(!monsterWanderGoal||reached||monsterWanderPickTimer<=0){
+   let candidate=null,candidateRoute=[];
+   for(let attempt=0;attempt<28;attempt++){
+    const x=-62+Math.random()*124,z=-62+Math.random()*124;
+    if(blocked(x,z))continue;
+    const test=new THREE.Vector3(x,0,z),route=findMonsterRoute(test);
+    if(route.length>5){candidate=test;candidateRoute=route;break}
+   }
+   if(candidate){
+    monsterWanderGoal=candidate;monsterRoute=candidateRoute;monsterRouteTimer=.55;
+    monsterWanderPickTimer=5+Math.random()*10;
+    monsterPauseTimer=Math.random()<.32?.7+Math.random()*2.2:0;
+   }else monsterWanderPickTimer=2;
   }
+  goal=monsterWanderGoal||monster.position;
  }
+ if(monsterPauseTimer>0){monsterPauseTimer=Math.max(0,monsterPauseTimer-dt);return;}
  monsterRouteTimer-=dt;
  if(monsterRouteTimer<=0||!monsterRoute.length){
-  monsterRoute=findMonsterRoute(goal);monsterRouteTimer=.45;
-  if(!monsterRoute.length&&monsterAlert<=.12)monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length;
+  monsterRoute=findMonsterRoute(goal);monsterRouteTimer=.35;
  }
  let waypoint=monsterRoute.length>1?monsterRoute[1]:goal;
  if(monsterRoute.length&&Math.hypot(waypoint.x-monster.position.x,waypoint.z-monster.position.z)<.65){
@@ -498,7 +503,7 @@ function updateMonster(dt){
  }
  const vx=waypoint.x-monster.position.x,vz=waypoint.z-monster.position.z,len=Math.hypot(vx,vz);
  if(len>.08){
-  const speed=monsterAlert>.12?4.65:1.45,step=Math.min(len,speed*dt);
+  const speed=monsterAlert>.12?4.65:1.75,step=Math.min(len,speed*dt);
   const oldX=monster.position.x,oldZ=monster.position.z;
   monster.position.x+=vx/len*step;monster.position.z+=vz/len*step;
   const movedX=monster.position.x-oldX,movedZ=monster.position.z-oldZ;
