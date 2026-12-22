@@ -79,16 +79,34 @@ grant execute on function public.create_eclipse_room(text) to authenticated;
 grant execute on function public.join_eclipse_room(text,text) to authenticated;
 grant execute on function public.leave_eclipse_room() to authenticated;
 
+-- Check membership through a SECURITY DEFINER helper to avoid recursive RLS
+-- evaluation when realtime.messages policies inspect eclipse_room_players.
+create or replace function public.is_eclipse_room_member(target_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path=public,pg_temp
+as $
+  select exists (
+    select 1
+    from public.eclipse_room_players p
+    where p.room_id=target_room_id
+      and p.user_id=auth.uid()
+  );
+$;
+
+revoke all on function public.is_eclipse_room_member(uuid) from public;
+grant execute on function public.is_eclipse_room_member(uuid) to authenticated;
+
 -- Private Realtime channels are accessible only to members of the matching room.
 drop policy if exists "Eclipse room members can receive realtime" on realtime.messages;
 create policy "Eclipse room members can receive realtime" on realtime.messages
 for select to authenticated using (
- exists(select 1 from public.eclipse_room_players p
- where p.room_id=split_part(realtime.topic(),':',2)::uuid and p.user_id=auth.uid())
+  public.is_eclipse_room_member(split_part(realtime.topic(),':',2)::uuid)
 );
 drop policy if exists "Eclipse room members can send realtime" on realtime.messages;
 create policy "Eclipse room members can send realtime" on realtime.messages
 for insert to authenticated with check (
- exists(select 1 from public.eclipse_room_players p
- where p.room_id=split_part(realtime.topic(),':',2)::uuid and p.user_id=auth.uid())
+  public.is_eclipse_room_member(split_part(realtime.topic(),':',2)::uuid)
 );
