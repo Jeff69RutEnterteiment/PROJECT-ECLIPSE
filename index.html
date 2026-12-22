@@ -18,6 +18,7 @@
   <script type="module" src="./game.js"></script>
 </head>
 <body>
+  <div id="mp-online" aria-live="polite">ONLINE · 0</div>
   <main id="menu-screen" class="screen">
     <div class="menu-layout">
       <section class="brand-block">
@@ -26,6 +27,7 @@
         <div class="line"></div>
         <p class="tagline">Когда свет исчезает,<br>лес начинает наблюдать.</p>
         <nav class="menu">
+          <button id="mp-start" class="menu-button primary hidden">НАЧАТЬ ИГРУ ВМЕСТЕ <span>GO</span></button>
           <button id="new-game" class="menu-button primary">НАЧАТЬ ИССЛЕДОВАНИЕ <span>01</span></button>
           <button id="multiplayer" class="menu-button">МУЛЬТИПЛЕЕР <span>02</span></button>
           <button id="open-settings" class="menu-button">НАСТРОЙКИ <span>03</span></button>
