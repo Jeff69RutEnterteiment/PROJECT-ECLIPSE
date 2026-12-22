@@ -25,7 +25,7 @@ function blocked(x,z){
  const r=.42;
  // Дом: задняя и боковые стены, а передняя стена разделена на части, чтобы дверь оставалась проходной.
  const insideHouse=(x>-6.45&&x<6.45&&z>-27.7&&z<-18.25);
- const doorway=x>-1.25&&x<1.25&&z>-19.05&&z<-18.1;
+ const doorway=x>-1.25&&x<1.25&&z>-21&&z<-17.8;
  if(insideHouse&&!doorway)return true;
  for(const t of treeColliders){const dx=x-t.x,dz=z-t.z,min=t.r+r;if(dx*dx+dz*dz<min*min)return true}
  return false;
