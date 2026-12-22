@@ -658,7 +658,7 @@ function readVRInput(dt){
  return {x:moveX,z:moveY};
 }
 function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started&&!storyReading){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const vr=readVRInput(dt),pad=readDesktopGamepadInput(dt);if(!renderer.xr.isPresenting){yaw-=pad.turn*dt*2.4;pitch-=pad.look*dt*1.8;pitch=Math.max(-1.5,Math.min(1.5,pitch));}const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||Math.hypot(vr.x,vr.z)>.16||Math.hypot(pad.x,pad.z)>.16,sprint=keys.ShiftLeft||keys.ShiftRight||pad.sprint,crouch=keys.ControlLeft||keys.ControlRight||pad.crouch,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(renderer.xr.isPresenting){renderer.xr.getCamera(camera).getWorldDirection(f);f.y=0;f.normalize();r.set(f.z,0,-f.x);}let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-vr.z-pad.z,side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+vr.x+pad.x;let dx=(f.x*forward+r.x*side)*speed*dt,dz=(f.z*forward+r.z*side)*speed*dt;movePlayer(dx,dz);if(!renderer.xr.isPresenting){camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')+(renderer.xr.isPresenting?' / VR':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
-function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();if(!renderer.xr.isPresenting)renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
+function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();if(!renderer.xr.isPresenting&&!tvRemoteMode)renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
 $('story-close').addEventListener('click',closeStory);
@@ -674,7 +674,7 @@ $('open-settings').addEventListener('click',()=>{$('menu-screen').classList.add(
 document.querySelectorAll('.back').forEach(b=>b.addEventListener('click',()=>{$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden')}));
 const ranges=[['sensitivity','sens-value',v=>Number(v).toFixed(1)],['volume','volume-value',v=>v+'%'],['walk-speed','speed-value',v=>Number(v).toFixed(1)]];for(const [id,out,fmt] of ranges)$(id).addEventListener('input',e=>$(out).textContent=fmt(e.target.value));
 $('save-settings').addEventListener('click',()=>{sensitivity=Number($('sensitivity').value);volume=Number($('volume').value)/100;walkSpeed=Number($('walk-speed').value);if(ambientGain)ambientGain.gain.value=volume*.12;$('settings-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden');toast('Настройки сохранены')});
-const tvRemoteMode=/Tizen|Web0S|webOS|SMART-TV|HbbTV|Android TV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
+const tvRemoteMode=/Tizen|Web0S|webOS|SMART-TV|HbbTV|Android TV|GoogleTV|BRAVIA|AFT[A-Z]|NetCast|Viera|Roku|AppleTV/i.test(navigator.userAgent);\nif(tvRemoteMode){document.documentElement.classList.add('tv-mode');}\nwindow.addEventListener('gamepadconnected',e=>toast('Геймпад подключён: '+(e.gamepad.id||'Bluetooth / USB')));\nwindow.addEventListener('gamepaddisconnected',()=>toast('Геймпад отключён'));
 function setTVFocus(direction){
  const visible=[...document.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
  if(!visible.length)return;
@@ -690,9 +690,9 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();setTVFocus(e.code.slice(5).toLowerCase());return;
  }
  if(started&&arrows[e.code]){e.preventDefault();keys[arrows[e.code]]=true;return;}
- if(started&&['Enter','NumpadEnter'].includes(e.code)){e.preventDefault();takePhoto();return;}
+ if(started&&['Enter','NumpadEnter','Space'].includes(e.code)){e.preventDefault();takePhoto();return;}\n if(started&&['Escape','Backspace','BrowserBack','GoBack','XF86Back'].includes(e.code)){e.preventDefault();returnMenu();return;}\n if(started&&['MediaPlayPause','KeyF','ColorBlue'].includes(e.code)){e.preventDefault();if(flashlight)flashlight.visible=!flashlight.visible;return;}
  if(storyReading&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape','Backspace'].includes(e.code)){closeStory();if(e.code==='Escape'||e.code==='Backspace')return;}
- if(e.code==='Backspace'||e.code==='BrowserBack'){if(started){e.preventDefault();returnMenu();return}}
+ if(['Backspace','BrowserBack','GoBack','XF86Back'].includes(e.code)){if(started){e.preventDefault();returnMenu();return;}if(tvRemoteMode){e.preventDefault();$('menu-screen').classList.remove('hidden');$('multiplayer-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('story-panel').classList.add('hidden');return;}}
  keys[e.code]=true;
  if((e.code==='KeyF'||e.code==='MediaPlayPause')&&started)flashlight.visible=!flashlight.visible;
  if(e.code==='KeyE'&&started)takePhoto();
@@ -702,6 +702,6 @@ document.addEventListener('keyup',e=>{const arrows={ArrowUp:'KeyW',ArrowDown:'Ke
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(started&&document.pointerLockElement===renderer?.domElement){yaw-=e.movementX*.002*sensitivity;pitch-=e.movementY*.002*sensitivity;pitch=Math.max(-1.5,Math.min(1.5,pitch))}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement){for(const k in keys)keys[k]=false}});
-document.addEventListener('click',()=>{if(started&&renderer&&!renderer.xr.isPresenting&&document.pointerLockElement!==renderer.domElement){try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable',e)}}});
+document.addEventListener('click',()=>{if(started&&!tvRemoteMode&&renderer&&!renderer.xr.isPresenting&&document.pointerLockElement!==renderer.domElement){try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable',e)}}});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
