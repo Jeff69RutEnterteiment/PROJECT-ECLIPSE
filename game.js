@@ -285,6 +285,7 @@ $('save-settings').addEventListener('click',()=>{sensitivity=Number($('sensitivi
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyF'&&started)flashlight.visible=!flashlight.visible;if(e.code==='KeyE'&&started)takePhoto();if(e.code==='Escape'&&started)returnMenu()});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(started&&document.pointerLockElement===renderer?.domElement){yaw-=e.movementX*.002*sensitivity;pitch-=e.movementY*.002*sensitivity;pitch=Math.max(-1.5,Math.min(1.5,pitch))}});
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&started)returnMenu()});
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement){for(const k in keys)keys[k]=false}});
+document.addEventListener('click',()=>{if(started&&renderer&&document.pointerLockElement!==renderer.domElement){try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable',e)}}});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
