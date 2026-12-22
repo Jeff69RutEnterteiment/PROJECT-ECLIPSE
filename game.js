@@ -6,7 +6,7 @@ let walkSpeed=2,sensitivity=1.5,volume=.25,ambient=null,ambientGain=null;
 const keys={},treeColliders=[],interiorWalls=[];let insideInterior=false;const $=id=>document.getElementById(id);
 const supabase=createClient('https://reifohqvpurpbjqtoqjz.supabase.co','sb_publishable__XjONjZ8Z110vAxMsFRaJg_JZhZ9sEC');
 let multiplayerUser=null,multiplayerChannel=null,multiplayerRoom=null,multiplayerName='Исследователь',multiplayerTimer=null;
-let monsterAuthorityId=null,latestMonsterState=null;
+let monsterAuthorityId=null,latestMonsterState=null,monsterAuthorityElectionAt=0;
 const remotePlayers=new Map();
 function setNetworkStatus(message){const el=$('mp-status');if(el)el.textContent=message}
 function updateOnlineCount(){
@@ -338,11 +338,9 @@ function enterInterior(){
  for(const x of [-20,20])for(const z of [-56,-28,0,28,56]){const glow=light(x,.35,z,0x8b9bc2,1.5,5);glow.castShadow=false}
  camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);setupMission();
   if(multiplayerChannel&&multiplayerUser){
-   if(!monsterAuthorityId){
-    const insidePeers=[...remotePlayers.entries()].filter(([,item])=>item.inside).map(([id])=>id).sort();
-    monsterAuthorityId=insidePeers[0]||multiplayerUser.id;
-    if(monsterAuthorityId===multiplayerUser.id)multiplayerChannel.send({type:'broadcast',event:'monster_entered',payload:{id:multiplayerUser.id}});
-   }
+   // Give existing room members time to deliver their current inside/authority state.
+   // Without this grace period a late entrant can incorrectly elect itself as a second authority.
+   if(!monsterAuthorityId)monsterAuthorityElectionAt=Date.now()+1400;
    if(latestMonsterState)applyMonsterState(latestMonsterState);
    multiplayerChannel.send({type:'broadcast',event:'monster_request',payload:{id:multiplayerUser.id}});
   }
@@ -498,8 +496,11 @@ function updateMonster(dt){
  if(!monster||!insideInterior||missionWon)return;
  if(multiplayerChannel){
   if(!monsterAuthorityId){
-   const insidePeers=[...remotePlayers.entries()].filter(([,item])=>item.inside).map(([id])=>id).sort();
-   monsterAuthorityId=insidePeers[0]||multiplayerUser?.id||null;
+   // Do not elect during the entry race: remote player_state packets arrive every 50 ms.
+   if(Date.now()<monsterAuthorityElectionAt){applyMonsterState(latestMonsterState);return;}
+   const insidePeers=[...remotePlayers.entries()].filter(([,item])=>item.inside).map(([id])=>id);
+   const candidates=[multiplayerUser?.id,...insidePeers].filter(Boolean).sort();
+   monsterAuthorityId=candidates[0]||null;
    if(monsterAuthorityId===multiplayerUser?.id)multiplayerChannel.send({type:'broadcast',event:'monster_entered',payload:{id:monsterAuthorityId}});
   }
   if(monsterAuthorityId&&monsterAuthorityId!==multiplayerUser?.id){applyMonsterState(latestMonsterState);return;}
