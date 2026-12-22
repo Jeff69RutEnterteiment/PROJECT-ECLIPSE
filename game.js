@@ -207,9 +207,9 @@ function takePhoto(){
  if(missionWon)return;
  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
  const hits=raycaster.intersectObjects(anomalyTargets,true);
- let target=null;
- for(const hit of hits){let o=hit.object;while(o&& !o.userData.anomaly)o=o.parent;if(o?.userData.anomaly){target=o;break}}
- if(target&&!target.userData.photographed&&hits[0].distance<16){
+ let target=null,targetDistance=Infinity;
+ for(const hit of hits){let o=hit.object;while(o&& !o.userData.anomaly)o=o.parent;if(o?.userData.anomaly&&!o.userData.photographed){target=o;targetDistance=hit.distance;break}}
+ if(target&&targetDistance<16){
   target.userData.photographed=true;photographed++;toast('ФОТО СОХРАНЕНО: '+target.userData.name);updateMission();
   if(photographed===5)relocateExit();
   return;
