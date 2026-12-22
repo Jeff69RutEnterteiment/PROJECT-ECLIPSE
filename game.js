@@ -209,13 +209,39 @@ function setupMission(){
  addAnomaly('Светящийся след',48,0,48,3);
  createMonster();monsterPatrolIndex=0;monsterAlert=0;monsterLastSeen.copy(camera.position);updateMission();
 }
+function monsterSeesFlashlight(){
+ if(!flashlight?.visible||!monster)return false;
+ const origin=camera.position.clone();
+ const direction=new THREE.Vector3();
+ camera.getWorldDirection(direction);
+ const toMonster=monster.position.clone().add(new THREE.Vector3(0,1.35,0)).sub(origin);
+ const distance=toMonster.length();
+ // Узкий луч: монстр реагирует только если игрок действительно направил фонарик на него.
+ if(distance>34||direction.dot(toMonster.normalize())<Math.cos(THREE.MathUtils.degToRad(11)))return false;
+ const beamRay=new THREE.Raycaster(origin,direction,0,34);
+ const hits=beamRay.intersectObjects(scene.children,true);
+ for(const hit of hits){
+  let object=hit.object;
+  while(object&&object!==monster)object=object.parent;
+  if(object===monster)return true;
+  // Первый попавшийся предмет закрывает луч — сквозь стены и мебель монстр не видит.
+  if(hit.object.isMesh)return false;
+ }
+ return false;
+}
 function updateMonster(dt){
  if(!monster||!insideInterior||missionWon)return;
  const dx=camera.position.x-monster.position.x,dz=camera.position.z-monster.position.z;
  const distance=Math.hypot(dx,dz);
- // Монстр замечает игрока поблизости и запоминает последнюю замеченную позицию.
- if(distance<23){monsterAlert=Math.min(1,monsterAlert+dt*1.4);monsterLastSeen.copy(camera.position)}
- else monsterAlert=Math.max(0,monsterAlert-dt*.18);
+ // Фонарик выдаёт позицию игрока, только если узкий луч попал прямо в монстра.
+ const illuminated=monsterSeesFlashlight();
+ if(illuminated){
+  monsterAlert=1;
+  monsterLastSeen.copy(camera.position);
+ }else if(distance<23){
+  monsterAlert=Math.min(1,monsterAlert+dt*1.4);
+  monsterLastSeen.copy(camera.position);
+ }else monsterAlert=Math.max(0,monsterAlert-dt*.18);
  let goal;
  if(monsterAlert>.12)goal=monsterLastSeen;
  else{
