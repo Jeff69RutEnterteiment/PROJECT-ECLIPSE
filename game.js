@@ -173,7 +173,7 @@ function toast(message){$('toast').textContent=message;$('toast').style.display=
 function createWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x080e11);scene.fog=new THREE.FogExp2(0x080e11,.018);
  camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500);camera.position.set(0,1.7,8);
- renderer=new THREE.WebGLRenderer({antialias:true});renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.domElement.id='world';renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);const vrButton=VRButton.createButton(renderer);vrButton.id='vr-button';vrButton.textContent='ENTER VR';document.body.appendChild(vrButton);renderer.xr.addEventListener('sessionstart',()=>{camera.position.y=0;for(const k in keys)keys[k]=false;});renderer.xr.addEventListener('sessionend',()=>{camera.position.y=1.7;for(const k in keys)keys[k]=false;});
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.domElement.id='world';renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);const vrButton=VRButton.createButton(renderer);vrButton.id='vr-button';vrButton.textContent='ENTER VR';document.body.appendChild(vrButton);renderer.xr.addEventListener('sessionstart',()=>{camera.position.y=0;for(const k in keys)keys[k]=false;});renderer.xr.addEventListener('sessionend',()=>{camera.position.y=1.7;for(const k in keys)keys[k]=false;});
  scene.add(new THREE.HemisphereLight(0x617080,0x10130f,.48));
  const moon=new THREE.DirectionalLight(0x879aab,.55);moon.position.set(-30,50,-20);moon.castShadow=true;scene.add(moon);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x202820,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -674,7 +674,31 @@ $('open-settings').addEventListener('click',()=>{$('menu-screen').classList.add(
 document.querySelectorAll('.back').forEach(b=>b.addEventListener('click',()=>{$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden')}));
 const ranges=[['sensitivity','sens-value',v=>Number(v).toFixed(1)],['volume','volume-value',v=>v+'%'],['walk-speed','speed-value',v=>Number(v).toFixed(1)]];for(const [id,out,fmt] of ranges)$(id).addEventListener('input',e=>$(out).textContent=fmt(e.target.value));
 $('save-settings').addEventListener('click',()=>{sensitivity=Number($('sensitivity').value);volume=Number($('volume').value)/100;walkSpeed=Number($('walk-speed').value);if(ambientGain)ambientGain.gain.value=volume*.12;$('settings-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden');toast('Настройки сохранены')});
-document.addEventListener('keydown',e=>{if(storyReading&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(e.code)){closeStory();if(e.code==='Escape')return;}keys[e.code]=true;if(e.code==='KeyF'&&started)flashlight.visible=!flashlight.visible;if(e.code==='KeyE'&&started)takePhoto();if(e.code==='Escape'&&started)returnMenu()});
+const tvRemoteMode=/Tizen|Web0S|webOS|SMART-TV|HbbTV|Android TV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
+function setTVFocus(direction){
+ const visible=[...document.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+ if(!visible.length)return;
+ const active=document.activeElement,idx=visible.indexOf(active);
+ if(idx<0){visible[0].focus();return}
+ const current=visible[idx].getBoundingClientRect(),cx=current.left+current.width/2,cy=current.top+current.height/2;
+ const candidates=visible.map((el,i)=>{if(i===idx)return null;const r=el.getBoundingClientRect(),x=r.left+r.width/2-cx,y=r.top+r.height/2-cy;const primary=direction==='left'?-x:direction==='right'?x:direction==='up'?-y:y;const cross=direction==='left'||direction==='right'?Math.abs(y):Math.abs(x);return primary>0?{el,score:primary+cross*2}:null}).filter(Boolean).sort((a,b)=>a.score-b.score);
+ (candidates[0]?.el||visible[(idx+1)%visible.length]).focus();
+}
+document.addEventListener('keydown',e=>{
+ const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'};
+ if(!started&&tvRemoteMode&&arrows[e.code]){
+  e.preventDefault();setTVFocus(e.code.slice(5).toLowerCase());return;
+ }
+ if(started&&arrows[e.code]){e.preventDefault();keys[arrows[e.code]]=true;return;}
+ if(started&&['Enter','NumpadEnter'].includes(e.code)){e.preventDefault();takePhoto();return;}
+ if(storyReading&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape','Backspace'].includes(e.code)){closeStory();if(e.code==='Escape'||e.code==='Backspace')return;}
+ if(e.code==='Backspace'||e.code==='BrowserBack'){if(started){e.preventDefault();returnMenu();return}}
+ keys[e.code]=true;
+ if((e.code==='KeyF'||e.code==='MediaPlayPause')&&started)flashlight.visible=!flashlight.visible;
+ if(e.code==='KeyE'&&started)takePhoto();
+ if((e.code==='Escape'||e.code==='Backspace')&&started)returnMenu();
+});
+document.addEventListener('keyup',e=>{const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'};keys[arrows[e.code]||e.code]=false});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(started&&document.pointerLockElement===renderer?.domElement){yaw-=e.movementX*.002*sensitivity;pitch-=e.movementY*.002*sensitivity;pitch=Math.max(-1.5,Math.min(1.5,pitch))}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement){for(const k in keys)keys[k]=false}});
