@@ -6,6 +6,7 @@ let walkSpeed=2,sensitivity=1.5,volume=.25,ambient=null,ambientGain=null;
 const keys={},treeColliders=[],interiorWalls=[];let insideInterior=false;const $=id=>document.getElementById(id);
 const supabase=createClient('https://reifohqvpurpbjqtoqjz.supabase.co','sb_publishable__XjONjZ8Z110vAxMsFRaJg_JZhZ9sEC');
 let multiplayerUser=null,multiplayerChannel=null,multiplayerRoom=null,multiplayerName='Исследователь',multiplayerTimer=null;
+let monsterAuthorityId=null,latestMonsterState=null;
 const remotePlayers=new Map();
 function setNetworkStatus(message){const el=$('mp-status');if(el)el.textContent=message}
 function updateOnlineCount(){
@@ -53,6 +54,16 @@ async function connectMultiplayerRoom(roomId,code){
  channel.on('broadcast',{event:'player_state'},({payload})=>{
   if(!payload||payload.id===multiplayerUser.id)return;
   updateRemotePlayer(payload);
+  if(payload.monsterAuthorityId&&!monsterAuthorityId)monsterAuthorityId=payload.monsterAuthorityId;
+ }).on('broadcast',{event:'monster_entered'},({payload})=>{
+  if(payload?.id&&!monsterAuthorityId)monsterAuthorityId=payload.id;
+ }).on('broadcast',{event:'monster_request'},()=>{
+  if(monsterAuthorityId===multiplayerUser.id)broadcastMonsterState();
+ }).on('broadcast',{event:'monster_state'},({payload})=>{
+  if(!payload||!payload.authorityId)return;
+  if(!monsterAuthorityId)monsterAuthorityId=payload.authorityId;
+  if(payload.authorityId!==monsterAuthorityId)return;
+  latestMonsterState=payload;applyMonsterState(payload);
  }).on('broadcast',{event:'start_game'},({payload})=>{if(payload?.by!==multiplayerUser.id&&!started)startGame()})
  .on('presence',{event:'sync'},()=>updateOnlineCount())
  .subscribe(async status=>{
@@ -112,11 +123,22 @@ function updateRemotePlayer(data){
  motion.target.set(data.x,0,data.z);
  item.object.rotation.y=Number(data.yaw)||0;
 }
+function applyMonsterState(data){
+ if(!monster||!data||!Number.isFinite(data.x)||!Number.isFinite(data.z))return;
+ monster.position.set(data.x,0,data.z);
+ monster.rotation.y=Number(data.yaw)||0;
+ if(Number.isFinite(data.alert))monsterAlert=data.alert;
+}
+function broadcastMonsterState(){
+ if(!multiplayerChannel||!monster||!multiplayerUser||monsterAuthorityId!==multiplayerUser.id)return;
+ multiplayerChannel.send({type:'broadcast',event:'monster_state',payload:{authorityId:multiplayerUser.id,x:monster.position.x,z:monster.position.z,yaw:monster.rotation.y,alert:monsterAlert}});
+}
 function startMultiplayerSync(){
  if(multiplayerTimer)clearInterval(multiplayerTimer);
  multiplayerTimer=setInterval(()=>{
   if(!multiplayerChannel||!multiplayerRoom||!camera||!started)return;
-  multiplayerChannel.send({type:'broadcast',event:'player_state',payload:{id:multiplayerUser.id,name:multiplayerName,x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw}});
+  multiplayerChannel.send({type:'broadcast',event:'player_state',payload:{id:multiplayerUser.id,name:multiplayerName,x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,inside:insideInterior,monsterAuthorityId}});
+   if(insideInterior&&monster&&monsterAuthorityId===multiplayerUser.id)broadcastMonsterState();
   for(const [id,item] of remotePlayers){if(Date.now()-item.lastSeen>6000){scene?.remove(item.object);remotePlayers.delete(id)}}
  },50);
 }
@@ -124,7 +146,7 @@ async function leaveMultiplayer(){
  if(multiplayerTimer){clearInterval(multiplayerTimer);multiplayerTimer=null}
  if(multiplayerChannel){await supabase.removeChannel(multiplayerChannel);multiplayerChannel=null}
  if(multiplayerRoom){try{await supabase.rpc('leave_eclipse_room')}catch(e){console.warn(e)}}
- multiplayerRoom=null;updateOnlineCount();
+ multiplayerRoom=null;monsterAuthorityId=null;latestMonsterState=null;updateOnlineCount();
  for(const item of remotePlayers.values())scene?.remove(item.object);
  remotePlayers.clear();$('mp-room-info').classList.add('hidden');setNetworkStatus('Ты вышел из комнаты.');
 }
@@ -314,7 +336,17 @@ function enterInterior(){
  // Небольшие коврики в проходах и напольные световые акценты.
  for(const [x,z] of [[-48,-20],[-48,12],[-48,42],[48,-20],[48,12],[48,42]])floor(x,z,10,6,mat(0x49353b));
  for(const x of [-20,20])for(const z of [-56,-28,0,28,56]){const glow=light(x,.35,z,0x8b9bc2,1.5,5);glow.castShadow=false}
- camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);setupMission();createStoryClues();
+ camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);setupMission();
+  if(multiplayerChannel&&multiplayerUser){
+   if(!monsterAuthorityId){
+    const insidePeers=[...remotePlayers.entries()].filter(([,item])=>item.inside).map(([id])=>id).sort();
+    monsterAuthorityId=insidePeers[0]||multiplayerUser.id;
+    if(monsterAuthorityId===multiplayerUser.id)multiplayerChannel.send({type:'broadcast',event:'monster_entered',payload:{id:multiplayerUser.id}});
+   }
+   if(latestMonsterState)applyMonsterState(latestMonsterState);
+   multiplayerChannel.send({type:'broadcast',event:'monster_request',payload:{id:multiplayerUser.id}});
+  }
+  createStoryClues();
  toast('Что-то не так… За дверью оказался целый особняк.');
 }
 
@@ -464,6 +496,14 @@ function findMonsterRoute(goal){
 }
 function updateMonster(dt){
  if(!monster||!insideInterior||missionWon)return;
+ if(multiplayerChannel){
+  if(!monsterAuthorityId){
+   const insidePeers=[...remotePlayers.entries()].filter(([,item])=>item.inside).map(([id])=>id).sort();
+   monsterAuthorityId=insidePeers[0]||multiplayerUser?.id||null;
+   if(monsterAuthorityId===multiplayerUser?.id)multiplayerChannel.send({type:'broadcast',event:'monster_entered',payload:{id:monsterAuthorityId}});
+  }
+  if(monsterAuthorityId&&monsterAuthorityId!==multiplayerUser?.id){applyMonsterState(latestMonsterState);return;}
+ }
  const distance=Math.hypot(camera.position.x-monster.position.x,camera.position.z-monster.position.z);
  const illuminated=monsterSeesFlashlight();
  if(illuminated){monsterAlert=1;monsterLastSeen.copy(camera.position)}
