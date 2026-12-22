@@ -26,7 +26,8 @@ export function createRobizPlayer(THREE) {
   make(new THREE.CapsuleGeometry(0.34, 0.48, 4, 8), mats.body, "Body", torso, [0, 1.28, 0]);
   make(new THREE.BoxGeometry(0.48, 0.12, 0.37), mats.trim, "Belt", torso, [0, 0.98, 0]);
   make(new THREE.SphereGeometry(0.255, 16, 12), mats.skin, "Head", torso, [0, 1.94, 0]);
-  make(new THREE.BoxGeometry(0.42, 0.09, 0.08), mats.dark, "Visor", torso, [0, 2.0, 0.22]);
+  // Place the visor on the front of the head (the model faces -Z in-game).
+  make(new THREE.BoxGeometry(0.42, 0.09, 0.08), mats.dark, "Visor", torso, [0, 2.0, -0.22]);
 
   const limbs = {};
   for (const side of [-1, 1]) {
