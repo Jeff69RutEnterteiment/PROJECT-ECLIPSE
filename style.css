@@ -6,8 +6,14 @@
 
 .safety-note{max-width:520px;margin-top:15px;padding:10px 12px;border-left:2px solid #b69a67;background:#101613bb;color:#c5c2b5;font-size:10px;line-height:1.55;letter-spacing:.04em}
 #scare-overlay{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#171b1b 0%,#030506 75%);transition:opacity .16s ease}
-#scare-overlay.active{opacity:1}
-#scare-message{font-size:clamp(24px,6vw,68px);font-weight:900;letter-spacing:.18em;color:#d9ded5;text-shadow:0 0 24px #b7c8b7aa;text-align:center;padding:20px}
+#scare-overlay.active{opacity:1;animation:scareBackdrop 1.15s ease-out both}
+#scare-overlay:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 43%,transparent 0 13%,#000b 38%,#000 100%),radial-gradient(ellipse at 43% 46%,#dce8b6 0 2px,transparent 13px),radial-gradient(ellipse at 57% 46%,#dce8b6 0 2px,transparent 13px);opacity:0;transform:scale(.72)}
+#scare-overlay.active:before{animation:scareShape 1.15s ease-out both}
+#scare-message{position:relative;font-size:clamp(24px,6vw,68px);font-weight:900;letter-spacing:.18em;color:#e5e9df;text-shadow:0 0 8px #dce8b6,0 0 32px #b7c8b7aa,0 4px 22px #000;text-align:center;padding:20px;animation:none}
+#scare-overlay.active #scare-message{animation:scareText .34s ease-out both}
+@keyframes scareBackdrop{0%{opacity:0}9%{opacity:1}100%{opacity:1}}
+@keyframes scareShape{0%{opacity:0;transform:scale(.72)}18%{opacity:.9;transform:scale(1.05)}100%{opacity:.42;transform:scale(1.22)}}
+@keyframes scareText{0%{transform:scale(1.3);filter:blur(5px)}45%{transform:scale(.96);filter:blur(0)}100%{transform:scale(1)}}
 
 /* Финальный скример при поимке: резкое появление без стробоскопических вспышек. */
 #capture-scare{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#25201f 0%,#090909 43%,#000 100%);opacity:0;visibility:hidden;pointer-events:none;color:#eee;text-align:center}
