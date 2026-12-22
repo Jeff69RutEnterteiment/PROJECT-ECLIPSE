@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRobizPlayer } from './assets/player.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 let scene,camera,renderer,flashlight,started=false,yaw=0,pitch=0,lastTime=0;
 let walkSpeed=2,sensitivity=1.5,volume=.25,ambient=null,ambientGain=null;
@@ -66,23 +67,21 @@ async function connectMultiplayerRoom(roomId,code){
  });
 }
 function makeRemoteAvatar(){
- const group=new THREE.Group();
- const cloth=new THREE.MeshStandardMaterial({color:0x8db7a5,roughness:.8});
- const skin=new THREE.MeshStandardMaterial({color:0xc2c9bd});
- // Keep the avatar's feet at y=0: the capsule's bottom is centerY - (halfLength + radius).
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.65,4,8),cloth);
- body.position.y=.70;body.castShadow=true;group.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skin);
- head.position.y=1.48;head.castShadow=true;group.add(head);
- // Visible lower legs and shoes make ground contact clear from a distance.
- for(const side of [-1,1]){
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.42,3,6),cloth);
-  leg.position.set(side*.16,.31,0);leg.castShadow=true;group.add(leg);
-  const foot=new THREE.Mesh(new THREE.BoxGeometry(.19,.12,.32),new THREE.MeshStandardMaterial({color:0x171b1a,roughness:.9}));
-  foot.position.set(side*.16,.06,-.045);foot.castShadow=true;group.add(foot);
- }
- const marker=new THREE.PointLight(0x9bd5c2,1.2,3);marker.position.y=1.9;group.add(marker);
- group.userData.target=new THREE.Vector3();return group;
+ const group=createRobizPlayer(THREE);
+ // The Robiz shoe geometry ends slightly above the root origin; lower it to ground contact.
+ group.position.y=-.18;
+ const mixer=group.userData.createMixer();
+ const actions={
+  idle:mixer.clipAction(group.userData.animations.idle),
+  walk:mixer.clipAction(group.userData.animations.walk)
+ };
+ actions.idle.play();
+ group.userData.mixer=mixer;
+ group.userData.actions=actions;
+ group.userData.animState='idle';
+ group.userData.target=new THREE.Vector3();
+ group.userData.lastPosition=new THREE.Vector3();
+ return group;
 }
 function updateRemotePlayer(data){
  if(!scene||!data.id||!Number.isFinite(data.x)||!Number.isFinite(data.z))return;
@@ -90,7 +89,16 @@ function updateRemotePlayer(data){
  if(!item){const object=makeRemoteAvatar();scene.add(object);item={object,name:data.name||'Игрок',lastSeen:Date.now()};remotePlayers.set(data.id,item)}
  item.name=data.name||item.name;item.lastSeen=Date.now();
  // Remote avatar is positioned at ground level; data.y is the camera height, not the player's feet.
- item.object.userData.target.set(data.x,0,data.z);
+ const target=item.object.userData.target;
+ const moved=Math.hypot(data.x-target.x,data.z-target.z)>.035;
+ const nextState=moved?'walk':'idle';
+ if(item.object.userData.animState!==nextState){
+  const actions=item.object.userData.actions;
+  actions[item.object.userData.animState]?.fadeOut(.12);
+  actions[nextState].reset().fadeIn(.12).play();
+  item.object.userData.animState=nextState;
+ }
+ target.set(data.x,0,data.z);
  item.object.rotation.y=Number(data.yaw)||0;
 }
 function startMultiplayerSync(){
@@ -112,7 +120,10 @@ async function leaveMultiplayer(){
 function updateRemoteAvatars(dt){
  for(const item of remotePlayers.values()){
   const target=item.object.userData.target;
-  item.object.position.lerp(target,Math.min(1,dt*12));
+  const root=item.object.position;
+  root.x+=(target.x-root.x)*Math.min(1,dt*12);
+  root.z+=(target.z-root.z)*Math.min(1,dt*12);
+  item.object.userData.mixer.update(dt);
  }
 }
 function toast(message){$('toast').textContent=message;$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.display='none',2600)}
