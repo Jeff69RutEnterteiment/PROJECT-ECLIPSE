@@ -183,6 +183,10 @@ function addInteriorWall(x,z,w,d,h=7,color=0x34333a){
 }
 function enterInterior(){
  insideInterior=true;interiorWalls.length=0;scene.clear();scene.background=new THREE.Color(0x08070d);scene.fog=new THREE.FogExp2(0x08070d,.0035);scene.add(camera);
+ // Reattach multiplayer avatars after rebuilding the interior scene; scene.clear() detached them.
+ for(const item of remotePlayers.values()){scene.add(item.object);}
+ // Keep the existing monster instance visible after the scene transition.
+ if(monster)scene.add(monster);
  scene.add(new THREE.HemisphereLight(0x93869c,0x211a22,.62));
  const mat=(color,roughness=.88,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
  const plaster=mat(0x514950),darkWall=mat(0x29262e),wood=mat(0x39271d),floorMat=mat(0x39343a),rug=mat(0x4b2830),brass=mat(0x80613b,.42,.55);
