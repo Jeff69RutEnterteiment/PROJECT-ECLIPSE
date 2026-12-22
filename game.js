@@ -194,13 +194,44 @@ function createMonster(){
  for(const x of [-.16,.16]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:0xc9d9c8}));eye.position.set(x,2.58,-.37);monster.add(eye)}
  monster.userData={anomaly:true,name:'Неизвестная фигура',photographed:false};anomalyTargets.push(monster);
 }
+const monsterPatrol=[
+ new THREE.Vector3(-48,0,-34),new THREE.Vector3(-50,0,22),
+ new THREE.Vector3(48,0,-46),new THREE.Vector3(48,0,48),
+ new THREE.Vector3(0,0,52),new THREE.Vector3(0,0,-48)
+];
+let monsterPatrolIndex=0,monsterAlert=0,monsterLastSeen=new THREE.Vector3();
 function setupMission(){
  photographed=0;missionWon=false;anomalyTargets=[];exitTarget=null;
- addAnomaly('Парящий предмет',-10,0,-12,0);
- addAnomaly('Искажённая картина',10,0,-20,1);
- addAnomaly('Невозможная тень',-10,0,8,2);
- addAnomaly('Светящийся след',10,0,28,3);
- createMonster();updateMission();
+ // Аномалии разбросаны по разным крыльям особняка, а не собраны у холла.
+ addAnomaly('Парящий предмет',-48,0,-34,0);
+ addAnomaly('Искажённая картина',-50,0,22,1);
+ addAnomaly('Невозможная тень',48,0,-46,2);
+ addAnomaly('Светящийся след',48,0,48,3);
+ createMonster();monsterPatrolIndex=0;monsterAlert=0;monsterLastSeen.copy(camera.position);updateMission();
+}
+function updateMonster(dt){
+ if(!monster||!insideInterior||missionWon)return;
+ const dx=camera.position.x-monster.position.x,dz=camera.position.z-monster.position.z;
+ const distance=Math.hypot(dx,dz);
+ // Монстр замечает игрока поблизости и запоминает последнюю замеченную позицию.
+ if(distance<23){monsterAlert=Math.min(1,monsterAlert+dt*1.4);monsterLastSeen.copy(camera.position)}
+ else monsterAlert=Math.max(0,monsterAlert-dt*.18);
+ let goal;
+ if(monsterAlert>.12)goal=monsterLastSeen;
+ else{
+  const patrolGoal=monsterPatrol[monsterPatrolIndex];
+  if(Math.hypot(patrolGoal.x-monster.position.x,patrolGoal.z-monster.position.z)<2.2)
+   monsterPatrolIndex=(monsterPatrolIndex+1)%monsterPatrol.length;
+  goal=monsterPatrol[monsterPatrolIndex];
+ }
+ const gx=goal.x-monster.position.x,gz=goal.z-monster.position.z,len=Math.hypot(gx,gz);
+ if(len>.15){
+  const speed=monsterAlert>.12?3.05:1.05,step=Math.min(len,speed*dt);
+  const sx=gx/len*step,sz=gz/len*step,ox=monster.position.x,oz=monster.position.z;
+  if(!blocked(ox+sx,oz)&&Math.hypot(ox+sx-camera.position.x,oz-camera.position.z)>1.35)monster.position.x+=sx;
+  if(!blocked(monster.position.x,oz+sz)&&Math.hypot(monster.position.x-camera.position.x,oz+sz-camera.position.z)>1.35)monster.position.z+=sz;
+  monster.rotation.y=Math.atan2(camera.position.x-monster.position.x,camera.position.z-monster.position.z);
+ }
 }
 function takePhoto(){
  if(!insideInterior){toast('Сначала войди в дом.');return}
@@ -240,7 +271,7 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
 function startGame(){if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
