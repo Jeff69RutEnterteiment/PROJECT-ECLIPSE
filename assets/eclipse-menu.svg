@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#08091d"/><stop offset=".58" stop-color="#25204a"/><stop offset="1" stop-color="#101b26"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffb5ff" stop-opacity=".85"/><stop offset=".45" stop-color="#a43dff" stop-opacity=".5"/><stop offset="1" stop-color="#6520a8" stop-opacity="0"/></radialGradient>
+ <linearGradient id="house" x2="0" y2="1"><stop stop-color="#493b45"/><stop offset="1" stop-color="#151a25"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#27244f"/><stop offset="1" stop-color="#07111c"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="25"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<circle cx="920" cy="210" r="220" fill="url(#glow)" filter="url(#blur)"/>
+<circle cx="920" cy="210" r="115" fill="#080817" stroke="#d66bff" stroke-width="9"/>
+<circle cx="920" cy="210" r="130" fill="none" stroke="#a83cff" stroke-opacity=".45" stroke-width="18"/>
+<path d="M0 430L160 350 280 410 420 330 570 425 720 350 850 420 1030 340 1200 420 1370 330 1600 410V900H0Z" fill="#12172b"/>
+<path d="M0 560L160 440 250 530 390 410 510 550 680 430 800 550 980 420 1110 550 1270 410 1430 530 1600 430V900H0Z" fill="#0b1c20"/>
+<g fill="#071510" stroke="#101f1b" stroke-width="12">
+<path d="M30 650V180h55v470z M-90 330L55 70 200 330z M80 430L190 210 300 430z"/>
+<path d="M1330 720V130h65v590z M1190 330L1360 40 1530 330z M1390 470L1530 210 1670 470z"/>
+<path d="M500 700V390h35v310z M420 500l95-180 100 180z M1080 700V390h35v310z M1000 500l95-180 100 180z"/>
+</g>
+<path d="M0 700Q400 620 780 700T1600 670V900H0Z" fill="#172a20"/>
+<path d="M0 780Q400 720 800 790T1600 760V900H0Z" fill="url(#water)"/>
+<g stroke="#8c75c7" stroke-opacity=".35" stroke-width="3"><path d="M0 800Q250 770 500 805T1000 805T1600 790M100 840q220-20 440 0t440 0 440 0M0 875q260-20 520 0t520 0 560 0"/></g>
+<g transform="translate(900 370)">
+ <path d="M-30 170L230 10 510 170V440H-30Z" fill="url(#house)" stroke="#0a0d16" stroke-width="14"/>
+ <path d="M-65 175L230 -20 540 175" fill="none" stroke="#171725" stroke-width="42" stroke-linejoin="round"/>
+ <path d="M40 190h380v250H40z" fill="#24222d" stroke="#080b12" stroke-width="12"/>
+ <path d="M180 280h90v160h-90z" fill="#11101a" stroke="#76502e" stroke-width="9"/>
+ <g fill="#ffb34e" stroke="#75432c" stroke-width="8"><rect x="75" y="235" width="70" height="65"/><rect x="320" y="235" width="70" height="65"/><rect x="210" y="65" width="55" height="65"/></g>
+ <g fill="#fff0a0" opacity=".8"><path d="M110 235v65M75 267h70M355 235v65M320 267h70"/></g>
+ <path d="M0 445h490" stroke="#080d12" stroke-width="25"/>
+</g>
+<g fill="#0b1713"><path d="M0 760l100-90 100 90 90-60 100 60 100-85 100 85 120-70 100 70 100-90 100 90 120-75 100 75 120-85 100 85v140H0Z"/></g>
+<g fill="#a96dff" opacity=".6"><circle cx="650" cy="590" r="5"/><circle cx="700" cy="625" r="4"/><circle cx="1150" cy="650" r="5"/><circle cx="1240" cy="700" r="4"/></g>
+</svg>
