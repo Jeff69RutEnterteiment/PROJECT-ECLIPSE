@@ -307,12 +307,58 @@ function enterInterior(){
  // Небольшие коврики в проходах и напольные световые акценты.
  for(const [x,z] of [[-48,-20],[-48,12],[-48,42],[48,-20],[48,12],[48,42]])floor(x,z,10,6,mat(0x49353b));
  for(const x of [-20,20])for(const z of [-56,-28,0,28,56]){const glow=light(x,.35,z,0x8b9bc2,1.5,5);glow.castShadow=false}
- camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);setupMission();
+ camera.position.set(0,1.7,58);yaw=0;pitch=0;camera.rotation.set(0,0,0);setupMission();createStoryClues();
  toast('Что-то не так… За дверью оказался целый особняк.');
 }
 
 let photographed=0,anomalyTargets=[],exitTarget=null,missionWon=false,monster=null;
 const raycaster=new THREE.Raycaster();
+const storyClues=[];
+let storyReading=false,storyFound=0;
+const storyEntries=[
+ {id:'clue-01',title:'ДЕЛО № 17',chapter:'ГЛАВА I — ПРИБЫТИЕ',x:0,z:49,text:'14 октября 1987 года. Нас вызвали к дому на окраине леса. Местные говорят, что по ночам в окнах появляется свет, хотя электричество отключено уже много лет.\n\nНачальство велело не задавать вопросов и не приближаться к северному крылу. В конверте лежала фотография дома. На обороте чужим почерком: «Он замечает тех, кто смотрит на него».'},
+ {id:'clue-02',title:'ДНЕВНИК СМОТРИТЕЛЯ',chapter:'ГЛАВА I — ПРИБЫТИЕ',x:-48,z:-34,text:'Я работал здесь смотрителем. Сначала пропали часы. Потом фотографии начали меняться: на новых снимках появлялся силуэт, которого не было во время съёмки.\n\nХозяин приказал закрыть зеркала тканью. Он сказал, что отражение иногда запаздывает. А однажды оно вообще не повторило его движения.'},
+ {id:'clue-03',title:'ПЛАН ЭВАКУАЦИИ',chapter:'ГЛАВА II — ЗАПЕРТЫЕ КОМНАТЫ',x:-48,z:22,text:'План дома не совпадает с тем, что находится за дверями. Коридор на плане заканчивается стеной, но за ней слышны шаги.\n\nЕсли вы нашли этот лист, не доверяйте указателям выхода. Дом переставляет комнаты, когда остаётся без наблюдателей.'},
+ {id:'clue-04',title:'ЗАПИСЬ НА ПЛЁНКЕ',chapter:'ГЛАВА II — ЗАПЕРТЫЕ КОМНАТЫ',x:48,z:-46,text:'Аудиозапись, расшифровка: «Мы думали, что это животное. Но оно появляется только на фотографиях, сделанных после полуночи. На плёнке оно стоит ближе, чем в комнате. Каждый новый кадр — ещё ближе».\n\nКонец записи испорчен помехами. Перед отключением слышно три коротких удара.'},
+ {id:'clue-05',title:'ПИСЬМО ЭЛЕНЫ',chapter:'ГЛАВА III — ИМЯ В ТЕМНОТЕ',x:48,z:48,text:'Если кто-нибудь найдёт это письмо, передайте его моей сестре. Я не исчезла. Я просто осталась по ту сторону двери, которую никто не видит.\n\nДом питается воспоминаниями. Он показывает знакомые места, чтобы человек сам пошёл туда. Не отвечайте голосам, даже если они называют вас по имени.'},
+ {id:'clue-06',title:'ЛАБОРАТОРНЫЙ ОТЧЁТ',chapter:'ГЛАВА III — ИМЯ В ТЕМНОТЕ',x:0,z:-40,text:'Объект реагирует на внимание и свет. Фотографии фиксируют его положение лучше человеческого зрения. Предположение: аномалия не перемещается обычным способом — она меняет то, что наблюдатель считает реальным.\n\nРекомендация: собрать пять независимых снимков и сопоставить их с планом здания.'},
+ {id:'clue-07',title:'ПОСЛЕДНЕЕ СООБЩЕНИЕ',chapter:'ГЛАВА IV — ВЫХОД',x:-27,z:0,text:'Группа разделилась. Я слышу остальных по рации, но каждый утверждает, что находится в другом месте. Возможно, мы уже не в одном доме.\n\nЕсли вы дошли до этого места, значит, выход скоро появится. Не пытайтесь унести всё. Возьмите доказательства и уходите.'},
+ {id:'clue-08',title:'ПРИКАЗ № 0',chapter:'ГЛАВА IV — ВЫХОД',x:27,z:0,text:'Проект «Затмение» не был расследованием. Дом построили вокруг найденной в лесу аномалии. Наблюдатели должны были измерять её и удерживать границы.\n\nПоследняя запись руководителя: «Мы не заперли его внутри. Мы построили дом, чтобы не дать ему заметить, что снаружи существует мир».'}
+];
+function createStoryClues(){
+ storyClues.length=0;storyFound=0;
+ for(const entry of storyEntries){
+  const group=new THREE.Group();group.position.set(entry.x,.95,entry.z);
+  const paper=new THREE.Mesh(new THREE.BoxGeometry(.42,.56,.045),new THREE.MeshStandardMaterial({color:0xd6cfad,roughness:.95,emissive:0x28251a}));
+  paper.rotation.y=Math.PI;group.add(paper);
+  const mark=new THREE.Mesh(new THREE.BoxGeometry(.25,.035,.012),new THREE.MeshBasicMaterial({color:0x4d3025}));
+  mark.position.set(0,.1,.03);group.add(mark);
+  const glow=new THREE.PointLight(0xb4d9c4,.65,3);glow.position.y=.35;group.add(glow);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.38,.018,6,20),new THREE.MeshBasicMaterial({color:0x9bc7b2,transparent:true,opacity:.65}));
+  ring.rotation.x=Math.PI/2;ring.position.y=-.35;group.add(ring);
+  group.userData.storyId=entry.id;scene.add(group);storyClues.push({entry,object:group,found:false});
+ }
+}
+function interactStoryClue(){
+ if(storyReading)return true;
+ let nearest=null,best=3.5;
+ for(const clue of storyClues){if(clue.found)continue;const d=Math.hypot(camera.position.x-clue.object.position.x,camera.position.z-clue.object.position.z);if(d<best){best=d;nearest=clue}}
+ if(!nearest)return false;
+ nearest.found=true;storyFound++;
+ nearest.object.visible=false;
+ $('story-chapter').textContent=nearest.entry.chapter;
+ $('story-title').textContent=nearest.entry.title;
+ $('story-text').textContent=nearest.entry.text;
+ $('story-progress').textContent='НАЙДЕНО ДОКУМЕНТОВ: '+storyFound+' / '+storyEntries.length;
+ $('story-panel').classList.remove('hidden');storyReading=true;
+ if(document.pointerLockElement)document.exitPointerLock();
+ toast('Найден документ: '+nearest.entry.title);
+ return true;
+}
+function closeStory(){
+ $('story-panel').classList.add('hidden');storyReading=false;
+ if(started&&renderer)renderer.domElement.requestPointerLock();
+}
 function updateMission(){
  const count=$('mission-count'),step=$('mission-step'),panel=$('mission');
  if(count)count.textContent='Аномалии сфотографированы: '+photographed+' / 5';
@@ -476,6 +522,8 @@ function loseMission(){
  toast('ТЫ ПОЙМАН. МИССИЯ ПРОВАЛЕНА.');
 }
 function takePhoto(){
+ if(storyReading)return;
+ if(insideInterior&&interactStoryClue())return;
  if(!insideInterior){toast('Сначала войди в дом.');return}
  if(missionWon)return;
  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
@@ -502,8 +550,9 @@ function relocateExit(){
 }
 function finishMission(){
  missionWon=true;started=false;if(document.pointerLockElement)document.exitPointerLock();
- $('mission-step').textContent='Миссия выполнена: доказательства собраны, ты выбрался из дома.';
- toast('ТЫ СБЕЖАЛ. ДОКАЗАТЕЛЬСТВА СОХРАНЕНЫ.');
+ const ending=storyFound>=6?'КОНЦОВКА: ПРАВДА РАСКРЫТА — ты собрал архив проекта и выбрался с доказательствами.':storyFound>=3?'КОНЦОВКА: НЕПОЛНАЯ ПРАВДА — ты спасся, но тайна проекта осталась частично скрыта.':'КОНЦОВКА: ТИХИЙ ПОБЕГ — ты выбрался, почти ничего не узнав о доме.';
+ $('mission-step').textContent=ending;
+ toast(ending);
  const panel=$('mission');if(panel)panel.classList.add('complete');
 }
 function movePlayer(dx,dz){
@@ -513,10 +562,11 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started&&!storyReading){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
 function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
+$('story-close').addEventListener('click',closeStory);
 $('multiplayer').addEventListener('click',openMultiplayer);
 $('mp-create').addEventListener('click',createMultiplayerRoom);
 $('mp-join').addEventListener('click',joinMultiplayerRoom);
