@@ -107,7 +107,7 @@ function startMultiplayerSync(){
   if(!multiplayerChannel||!multiplayerRoom||!camera||!started)return;
   multiplayerChannel.send({type:'broadcast',event:'player_state',payload:{id:multiplayerUser.id,name:multiplayerName,x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw}});
   for(const [id,item] of remotePlayers){if(Date.now()-item.lastSeen>6000){scene?.remove(item.object);remotePlayers.delete(id)}}
- },100);
+ },50);
 }
 async function leaveMultiplayer(){
  if(multiplayerTimer){clearInterval(multiplayerTimer);multiplayerTimer=null}
@@ -121,8 +121,11 @@ function updateRemoteAvatars(dt){
  for(const item of remotePlayers.values()){
   const target=item.object.userData.target;
   const root=item.object.position;
-  root.x+=(target.x-root.x)*Math.min(1,dt*12);
-  root.z+=(target.z-root.z)*Math.min(1,dt*12);
+  const dx=target.x-root.x,dz=target.z-root.z;
+  const distance=Math.hypot(dx,dz);
+  // Snap only after a large discontinuity (late join/teleport); otherwise smooth at a higher response rate.
+  if(distance>4){root.x=target.x;root.z=target.z;}
+  else{const blend=1-Math.exp(-22*dt);root.x+=dx*blend;root.z+=dz*blend;}
   item.object.userData.mixer.update(dt);
  }
 }
