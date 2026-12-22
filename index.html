@@ -64,6 +64,18 @@
       <div class="actions"><button class="action-button back">НАЗАД</button></div>
     </div>
   </section>
+  <section id="multiplayer-screen" class="screen modal hidden">
+    <div class="panel">
+      <div class="panel-kicker">NETWORK / SUPABASE REALTIME</div><h2>МУЛЬТИПЛЕЕР</h2>
+      <label class="setting">Имя игрока<input id="mp-name" maxlength="20" placeholder="Исследователь"></label>
+      <button id="mp-create" class="action-button">СОЗДАТЬ КОМНАТУ</button>
+      <label class="setting">Код приглашения<input id="mp-code" maxlength="6" placeholder="ABC123" autocomplete="off"></label>
+      <div class="actions"><button id="mp-join" class="action-button">ВОЙТИ</button><button id="mp-back" class="action-button secondary">НАЗАД</button></div>
+      <div id="mp-room-info" class="hidden"><p id="mp-room-code">КОД КОМНАТЫ:</p><button id="mp-leave" class="action-button secondary">ПОКИНУТЬ КОМНАТУ</button></div>
+      <p id="mp-status" role="status">Подключись к комнате или создай новую.</p>
+      <p class="mp-note">До 4 игроков. Сейчас синхронизируются присутствие и перемещение персонажей; общий прогресс миссии будет следующим этапом.</p>
+    </div>
+  </section>
   <div id="hud" class="hud hidden">
     <div id="status">ФОНАРИК: ВКЛЮЧЁН</div>
     <div id="mission"><strong>ЗАДАНИЕ: ДОКАЗАТЬ ОПАСНОСТЬ ДОМА</strong><span id="mission-count">Аномалии сфотографированы: 0 / 5</span><small id="mission-step">Найди странности и сфотографируй их клавишей E.</small></div>

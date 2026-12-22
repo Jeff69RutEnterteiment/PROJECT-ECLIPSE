@@ -1,7 +1,101 @@
 import * as THREE from 'three';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 let scene,camera,renderer,flashlight,started=false,yaw=0,pitch=0,lastTime=0;
 let walkSpeed=2,sensitivity=1.5,volume=.25,ambient=null,ambientGain=null;
 const keys={},treeColliders=[],interiorWalls=[];let insideInterior=false;const $=id=>document.getElementById(id);
+const supabase=createClient('https://reifohqvpurpbjqtoqjz.supabase.co','sb_publishable__XjONjZ8Z110vAxMsFRaJg_JZhZ9sEC');
+let multiplayerUser=null,multiplayerChannel=null,multiplayerRoom=null,multiplayerName='Исследователь',multiplayerTimer=null;
+const remotePlayers=new Map();
+function setNetworkStatus(message){const el=$('mp-status');if(el)el.textContent=message}
+function openMultiplayer(){ $('menu-screen').classList.add('hidden');$('multiplayer-screen').classList.remove('hidden');setNetworkStatus('Подключись к комнате или создай новую.'); }
+async function ensureMultiplayerUser(){
+ if(multiplayerUser)return multiplayerUser;
+ const {data,error}=await supabase.auth.getSession();if(error)throw error;
+ let user=data.session?.user;
+ if(!user){const result=await supabase.auth.signInAnonymously();if(result.error)throw result.error;user=result.data.user}
+ multiplayerUser=user;return user;
+}
+async function createMultiplayerRoom(){
+ try{
+  multiplayerName=($('mp-name').value.trim()||'Исследователь').slice(0,20);
+  await ensureMultiplayerUser();
+  const {data,error}=await supabase.rpc('create_eclipse_room',{player_name:multiplayerName});
+  if(error)throw error;
+  await connectMultiplayerRoom(data.room_id,data.room_code);
+ }catch(e){setNetworkStatus('Ошибка: '+(e.message||'не удалось создать комнату')+'. Проверь SQL и Anonymous Sign-Ins в Supabase.')}
+}
+async function joinMultiplayerRoom(){
+ try{
+  multiplayerName=($('mp-name').value.trim()||'Исследователь').slice(0,20);
+  const code=$('mp-code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code)){setNetworkStatus('Введи шестизначный код комнаты.');return}
+  await ensureMultiplayerUser();
+  const {data,error}=await supabase.rpc('join_eclipse_room',{room_code:code,player_name:multiplayerName});
+  if(error)throw error;
+  await connectMultiplayerRoom(data.room_id,data.room_code);
+ }catch(e){setNetworkStatus('Ошибка: '+(e.message||'не удалось войти')+'. Проверь код и настройки Supabase.')}
+}
+async function connectMultiplayerRoom(roomId,code){
+ if(multiplayerChannel)await supabase.removeChannel(multiplayerChannel);
+ multiplayerRoom=roomId;
+ $('mp-room-code').textContent='КОД КОМНАТЫ: '+code;
+ $('mp-room-info').classList.remove('hidden');
+ const channel=supabase.channel('eclipse:'+roomId,{config:{private:true,presence:{key:multiplayerUser.id}}});
+ multiplayerChannel=channel;
+ channel.on('broadcast',{event:'player_state'},({payload})=>{
+  if(!payload||payload.id===multiplayerUser.id)return;
+  updateRemotePlayer(payload);
+ }).on('presence',{event:'sync'},()=>setNetworkStatus('Комната активна · игроков: '+Object.keys(channel.presenceState()).length+'/4'))
+ .subscribe(async status=>{
+  if(status==='SUBSCRIBED'){
+   await channel.track({id:multiplayerUser.id,name:multiplayerName});
+   setNetworkStatus('Подключено · ожидаем друзей');
+   startMultiplayerSync();
+   $('multiplayer-screen').classList.add('hidden');
+   $('menu-screen').classList.remove('hidden');
+   toast('Комната '+code+' создана/подключена. Пригласи друзей по коду.');
+  }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setNetworkStatus('Не удалось подключиться к Realtime. Проверь RLS-политики.');
+ });
+}
+function makeRemoteAvatar(){
+ const group=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.85,4,8),new THREE.MeshStandardMaterial({color:0x8db7a5,roughness:.8}));
+ body.position.y=.95;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),new THREE.MeshStandardMaterial({color:0xc2c9bd}));
+ head.position.y=1.65;group.add(head);
+ const marker=new THREE.PointLight(0x9bd5c2,2,5);marker.position.y=2;group.add(marker);
+ group.userData.target=new THREE.Vector3();return group;
+}
+function updateRemotePlayer(data){
+ if(!scene||!data.id||!Number.isFinite(data.x)||!Number.isFinite(data.z))return;
+ let item=remotePlayers.get(data.id);
+ if(!item){const object=makeRemoteAvatar();scene.add(object);item={object,name:data.name||'Игрок',lastSeen:Date.now()};remotePlayers.set(data.id,item)}
+ item.name=data.name||item.name;item.lastSeen=Date.now();
+ item.object.userData.target.set(data.x,data.y??0,data.z);
+ item.object.rotation.y=Number(data.yaw)||0;
+}
+function startMultiplayerSync(){
+ if(multiplayerTimer)clearInterval(multiplayerTimer);
+ multiplayerTimer=setInterval(()=>{
+  if(!multiplayerChannel||!multiplayerRoom||!camera||!started)return;
+  multiplayerChannel.send({type:'broadcast',event:'player_state',payload:{id:multiplayerUser.id,name:multiplayerName,x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw}});
+  for(const [id,item] of remotePlayers){if(Date.now()-item.lastSeen>6000){scene?.remove(item.object);remotePlayers.delete(id)}}
+ },100);
+}
+async function leaveMultiplayer(){
+ if(multiplayerTimer){clearInterval(multiplayerTimer);multiplayerTimer=null}
+ if(multiplayerChannel){await supabase.removeChannel(multiplayerChannel);multiplayerChannel=null}
+ if(multiplayerRoom){try{await supabase.rpc('leave_eclipse_room')}catch(e){console.warn(e)}}
+ multiplayerRoom=null;
+ for(const item of remotePlayers.values())scene?.remove(item.object);
+ remotePlayers.clear();$('mp-room-info').classList.add('hidden');setNetworkStatus('Ты вышел из комнаты.');
+}
+function updateRemoteAvatars(dt){
+ for(const item of remotePlayers.values()){
+  const target=item.object.userData.target;
+  item.object.position.lerp(target,Math.min(1,dt*12));
+ }
+}
 function toast(message){$('toast').textContent=message;$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function createWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x080e11);scene.fog=new THREE.FogExp2(0x080e11,.018);
@@ -372,11 +466,15 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
 function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
-$('multiplayer').addEventListener('click',()=>showInfo('МУЛЬТИПЛЕЕР','Сетевой режим запланирован. Здесь появятся комнаты, приглашения друзей и синхронизация игроков. Сейчас доступен одиночный прототип.'));
+$('multiplayer').addEventListener('click',openMultiplayer);
+$('mp-create').addEventListener('click',createMultiplayerRoom);
+$('mp-join').addEventListener('click',joinMultiplayerRoom);
+$('mp-leave').addEventListener('click',leaveMultiplayer);
+$('mp-back').addEventListener('click',()=>{$('multiplayer-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden')});
 $('about').addEventListener('click',()=>showInfo('О ПРОЕКТЕ','PROJECT: ECLIPSE — атмосферный survival horror в стилизованном 3D-мире. Прототип ранней разработки, версия 0.2.'));
 function showInfo(title,copy){$('menu-screen').classList.add('hidden');$('info-screen').classList.remove('hidden');$('info-title').textContent=title;$('info-copy').textContent=copy}
 $('open-settings').addEventListener('click',()=>{$('menu-screen').classList.add('hidden');$('settings-screen').classList.remove('hidden')});

@@ -27,3 +27,10 @@
 .capture-subtitle{font-size:clamp(14px,2.4vw,25px);letter-spacing:.32em;color:#aab79c}
 @keyframes captureReveal{0%{opacity:0;transform:scale(1.12)}12%{opacity:1;transform:scale(1)}22%{transform:scale(1.035)}35%{transform:scale(1)}100%{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#capture-scare.active{animation:none;opacity:1;visibility:visible}}
+
+#multiplayer-screen .panel{max-height:90vh;overflow:auto}
+#mp-name,#mp-code{grid-column:1/3;width:100%;padding:12px;background:#0b1413;border:1px solid #71877d;color:#e3ece8;font:inherit;letter-spacing:.12em}
+#mp-create{width:100%;margin:8px 0}
+#mp-status{min-height:20px;color:#c5d8ce;font-size:11px;line-height:1.6}
+.mp-note{font-size:10px!important;color:#9eaaa5!important}
+#mp-room-code{letter-spacing:.16em;color:#e8c77d!important}
