@@ -314,13 +314,25 @@ function updateMonster(dt){
  if(monsterAlert>.12&&Math.random()<dt*.012)triggerScare('ОН УЖЕ РЯДОМ');
  if(distance<1.8)loseMission();
 }
+function playCaptureSting(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!ambient)ambient=new AC();if(ambient.state==='suspended')ambient.resume();
+  const now=ambient.currentTime;
+  const master=ambient.createGain();master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.42,now+.035);master.gain.exponentialRampToValueAtTime(.0001,now+1.65);master.connect(ambient.destination);
+  const low=ambient.createOscillator();low.type='sawtooth';low.frequency.setValueAtTime(74,now);low.frequency.exponentialRampToValueAtTime(29,now+1.2);low.connect(master);low.start(now);low.stop(now+1.7);
+  const hit=ambient.createOscillator();hit.type='square';hit.frequency.setValueAtTime(210,now);hit.frequency.exponentialRampToValueAtTime(48,now+.32);const hg=ambient.createGain();hg.gain.setValueAtTime(.0001,now);hg.gain.exponentialRampToValueAtTime(.2,now+.018);hg.gain.exponentialRampToValueAtTime(.0001,now+.42);hit.connect(hg);hg.connect(master);hit.start(now);hit.stop(now+.45);
+ }catch(e){console.warn('Capture sound unavailable',e)}
+}
 function loseMission(){
  if(missionWon)return;
  missionWon=true;started=false;
  if(document.pointerLockElement)document.exitPointerLock();
  const step=$('mission-step');if(step)step.textContent='Миссия провалена: монстр тебя поймал. Вернись в меню и попробуй снова.';
- toast('ТЫ ПОЙМАН. МИССИЯ ПРОВАЛЕНА.');
  const panel=$('mission');if(panel)panel.classList.remove('complete');
+ const scare=$('capture-scare');scare?.classList.add('active');playCaptureSting();
+ setTimeout(()=>scare?.classList.remove('active'),1900);
+ toast('ТЫ ПОЙМАН. МИССИЯ ПРОВАЛЕНА.');
 }
 function takePhoto(){
  if(!insideInterior){toast('Сначала войди в дом.');return}
