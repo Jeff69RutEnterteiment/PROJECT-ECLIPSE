@@ -3,3 +3,8 @@
 #mission strong,#mission span,#mission small{display:block}#mission strong{font-size:11px;color:#c5d8ce;letter-spacing:.16em;margin-bottom:10px}#mission span{font-size:13px;color:#f0e5ce}#mission small{font-size:10px;line-height:1.5;color:#9eaaa5;margin-top:7px}
 #photo-feedback{position:fixed;left:50%;top:58%;transform:translate(-50%,-50%);z-index:7;color:#e5efdf;text-shadow:0 2px 8px #000;font-size:13px;letter-spacing:.12em;pointer-events:none}
 #mission.complete{border-color:#d6bd7a99}#mission.complete strong{color:#e8c77d}
+
+.safety-note{max-width:520px;margin-top:15px;padding:10px 12px;border-left:2px solid #b69a67;background:#101613bb;color:#c5c2b5;font-size:10px;line-height:1.55;letter-spacing:.04em}
+#scare-overlay{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#171b1b 0%,#030506 75%);transition:opacity .16s ease}
+#scare-overlay.active{opacity:1}
+#scare-message{font-size:clamp(24px,6vw,68px);font-weight:900;letter-spacing:.18em;color:#d9ded5;text-shadow:0 0 24px #b7c8b7aa;text-align:center;padding:20px}
