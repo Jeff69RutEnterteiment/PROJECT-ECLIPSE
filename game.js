@@ -79,7 +79,8 @@ function updateRemotePlayer(data){
  let item=remotePlayers.get(data.id);
  if(!item){const object=makeRemoteAvatar();scene.add(object);item={object,name:data.name||'Игрок',lastSeen:Date.now()};remotePlayers.set(data.id,item)}
  item.name=data.name||item.name;item.lastSeen=Date.now();
- item.object.userData.target.set(data.x,data.y??0,data.z);
+ // Remote avatar is positioned at ground level; data.y is the camera height, not the player's feet.
+ item.object.userData.target.set(data.x,0,data.z);
  item.object.rotation.y=Number(data.yaw)||0;
 }
 function startMultiplayerSync(){
