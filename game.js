@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRobizPlayer } from './assets/player.js';
+import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/webxr/VRButton.js';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 let scene,camera,renderer,flashlight,started=false,yaw=0,pitch=0,lastTime=0;
 let walkSpeed=2,sensitivity=1.5,volume=.25,ambient=null,ambientGain=null;
@@ -172,7 +173,7 @@ function toast(message){$('toast').textContent=message;$('toast').style.display=
 function createWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x080e11);scene.fog=new THREE.FogExp2(0x080e11,.018);
  camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500);camera.position.set(0,1.7,8);
- renderer=new THREE.WebGLRenderer({antialias:true});renderer.domElement.id='world';renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.domElement.id='world';renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);const vrButton=VRButton.createButton(renderer);vrButton.id='vr-button';vrButton.textContent='ENTER VR';document.body.appendChild(vrButton);renderer.xr.addEventListener('sessionstart',()=>{camera.position.y=0;for(const k in keys)keys[k]=false;});renderer.xr.addEventListener('sessionend',()=>{camera.position.y=1.7;for(const k in keys)keys[k]=false;});
  scene.add(new THREE.HemisphereLight(0x617080,0x10130f,.48));
  const moon=new THREE.DirectionalLight(0x879aab,.55);moon.position.set(-30,50,-20);moon.castShadow=true;scene.add(moon);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x202820,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -615,8 +616,27 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started&&!storyReading){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
-function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
+const vrButtonsDown=new Set();
+function readVRInput(dt){
+ if(!renderer?.xr.isPresenting)return {x:0,z:0};
+ let moveX=0,moveY=0;
+ const session=renderer.xr.getSession();
+ for(const source of session?.inputSources||[]){
+  const gp=source.gamepad;if(!gp)continue;
+  const axes=gp.axes||[];
+  const ax=axes.length>=4?axes[2]:axes[0],ay=axes.length>=4?axes[3]:axes[1];
+  if(Math.hypot(ax||0,ay||0)>.16){moveX+=ax||0;moveY+=ay||0;}
+  const pressed=!!gp.buttons?.[0]?.pressed;
+  const key=source.handedness||'controller';
+  if(pressed&&!vrButtonsDown.has(key)){takePhoto();vrButtonsDown.add(key)}
+  if(!pressed)vrButtonsDown.delete(key);
+  if(gp.buttons?.[1]?.pressed&&!source.userDataFlashHandled){flashlight.visible=!flashlight.visible;source.userDataFlashHandled=true}
+  if(!gp.buttons?.[1]?.pressed)source.userDataFlashHandled=false;
+ }
+ return {x:moveX,z:moveY};
+}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started&&!storyReading){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const vr=readVRInput(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||Math.hypot(vr.x,vr.z)>.16,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(renderer.xr.isPresenting){renderer.xr.getCamera(camera).getWorldDirection(f);f.y=0;f.normalize();r.set(f.z,0,-f.x);}let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-vr.z,side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+vr.x;let dx=(f.x*forward+r.x*side)*speed*dt,dz=(f.z*forward+r.z*side)*speed*dt;movePlayer(dx,dz);if(!renderer.xr.isPresenting){camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')+(renderer.xr.isPresenting?' / VR':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
+function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();if(!renderer.xr.isPresenting)renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
 $('story-close').addEventListener('click',closeStory);
@@ -636,6 +656,6 @@ document.addEventListener('keydown',e=>{if(storyReading&&['KeyW','KeyA','KeyS','
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(started&&document.pointerLockElement===renderer?.domElement){yaw-=e.movementX*.002*sensitivity;pitch-=e.movementY*.002*sensitivity;pitch=Math.max(-1.5,Math.min(1.5,pitch))}});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement){for(const k in keys)keys[k]=false}});
-document.addEventListener('click',()=>{if(started&&renderer&&document.pointerLockElement!==renderer.domElement){try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable',e)}}});
+document.addEventListener('click',()=>{if(started&&renderer&&!renderer.xr.isPresenting&&document.pointerLockElement!==renderer.domElement){try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable',e)}}});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
