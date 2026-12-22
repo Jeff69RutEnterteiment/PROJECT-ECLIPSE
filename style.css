@@ -43,3 +43,6 @@
 .story-document p{white-space:pre-line;font-family:Georgia,serif;font-size:clamp(15px,2vw,18px);line-height:1.9;color:#c5c9b9;min-height:180px}
 .story-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid #91aaa044;padding-top:18px;margin-top:24px}
 .story-footer span{font-size:9px;letter-spacing:.16em;color:#9eb2ad}
+
+/* WebXR entry control */
+#vr-button{position:fixed;right:20px;bottom:20px;z-index:20;padding:13px 18px;border:1px solid #a9c2b4;background:#20342b;color:#e3ece8;font:600 11px Arial,sans-serif;letter-spacing:.14em;cursor:pointer}#vr-button:hover{background:#314a3c}@media(max-width:700px){#vr-button{right:12px;bottom:12px;padding:12px 14px}}
