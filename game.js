@@ -616,6 +616,28 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
+const gamepadButtonState=new Map();
+function readDesktopGamepadInput(dt){
+ if(renderer?.xr.isPresenting)return {x:0,z:0,turn:0,look:0,sprint:false,crouch:false};
+ let x=0,z=0,turn=0,look=0,sprint=false,crouch=false;
+ const pads= navigator.getGamepads?navigator.getGamepads():[];
+ for(const pad of pads){
+  if(!pad||!pad.connected)continue;
+  const axes=pad.axes||[];
+  const dead=v=>Math.abs(v)<.16?0:Math.sign(v)*(Math.abs(v)-.16)/.84;
+  const lx=dead(axes[0]||0),ly=dead(axes[1]||0);
+  const rx=dead(axes[2]||0),ry=dead(axes[3]||0);
+  x+=lx;z+=ly;turn+=rx;look+=ry;
+  const button=(i)=>!!pad.buttons?.[i]?.pressed;
+  const edge=(i)=>{const key=pad.index+':'+i,down=button(i),was=gamepadButtonState.get(key)||false;gamepadButtonState.set(key,down);return down&&!was};
+  if(edge(0))takePhoto();                 // A / Cross
+  if(edge(2)&&flashlight)flashlight.visible=!flashlight.visible; // X / Square
+  sprint=sprint||button(4)||button(10);  // LB / L3
+  crouch=crouch||button(1);              // B / Circle
+  if(edge(9)&&started)returnMenu();      // Start / Options
+ }
+ return {x:Math.max(-1,Math.min(1,x)),z:Math.max(-1,Math.min(1,z)),turn:Math.max(-1,Math.min(1,turn)),look:Math.max(-1,Math.min(1,look)),sprint,crouch};
+}
 const vrButtonsDown=new Set();
 function readVRInput(dt){
  if(!renderer?.xr.isPresenting)return {x:0,z:0};
@@ -635,7 +657,7 @@ function readVRInput(dt){
  }
  return {x:moveX,z:moveY};
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started&&!storyReading){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const vr=readVRInput(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||Math.hypot(vr.x,vr.z)>.16,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(renderer.xr.isPresenting){renderer.xr.getCamera(camera).getWorldDirection(f);f.y=0;f.normalize();r.set(f.z,0,-f.x);}let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-vr.z,side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+vr.x;let dx=(f.x*forward+r.x*side)*speed*dt,dz=(f.z*forward+r.z*side)*speed*dt;movePlayer(dx,dz);if(!renderer.xr.isPresenting){camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')+(renderer.xr.isPresenting?' / VR':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started&&!storyReading){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.78)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ','ОН СЛЫШИТ ТЕБЯ','НЕ ДЫШИ','ОН СОВСЕМ БЛИЗКО'][Math.floor(Math.random()*6)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const vr=readVRInput(dt),pad=readDesktopGamepadInput(dt);if(!renderer.xr.isPresenting){yaw-=pad.turn*dt*2.4;pitch-=pad.look*dt*1.8;pitch=Math.max(-1.5,Math.min(1.5,pitch));}const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||Math.hypot(vr.x,vr.z)>.16||Math.hypot(pad.x,pad.z)>.16,sprint=keys.ShiftLeft||keys.ShiftRight||pad.sprint,crouch=keys.ControlLeft||keys.ControlRight||pad.crouch,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(renderer.xr.isPresenting){renderer.xr.getCamera(camera).getWorldDirection(f);f.y=0;f.normalize();r.set(f.z,0,-f.x);}let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-vr.z-pad.z,side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+vr.x+pad.x;let dx=(f.x*forward+r.x*side)*speed*dt,dz=(f.z*forward+r.z*side)*speed*dt;movePlayer(dx,dz);if(!renderer.xr.isPresenting){camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')+(renderer.xr.isPresenting?' / VR':'')}updateRemoteAvatars(dt);if(renderer)renderer.render(scene,camera)}
 function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();if(!renderer.xr.isPresenting)renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
