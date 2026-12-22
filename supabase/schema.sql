@@ -24,7 +24,7 @@ create policy "Room members can read their room" on public.eclipse_rooms for sel
 using (exists(select 1 from public.eclipse_room_players p where p.room_id=id and p.user_id=auth.uid()));
 drop policy if exists "Players can read room members" on public.eclipse_room_players;
 create policy "Players can read room members" on public.eclipse_room_players for select to authenticated
-using (exists(select 1 from public.eclipse_room_players own where own.room_id=room_id and own.user_id=auth.uid()));
+using (exists(select 1 from public.eclipse_room_players own where own.room_id=eclipse_room_players.room_id and own.user_id=auth.uid()));
 
 create or replace function public.create_eclipse_room(player_name text default 'Исследователь')
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
