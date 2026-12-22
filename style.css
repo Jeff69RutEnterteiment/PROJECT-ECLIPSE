@@ -34,3 +34,6 @@
 #mp-status{min-height:20px;color:#c5d8ce;font-size:11px;line-height:1.6}
 .mp-note{font-size:10px!important;color:#9eaaa5!important}
 #mp-room-code{letter-spacing:.16em;color:#e8c77d!important}
+
+#mp-online{position:fixed;top:18px;right:20px;z-index:12;padding:9px 12px;border:1px solid #9aafa755;background:#07100edb;color:#c5d8ce;font-size:10px;letter-spacing:.16em;text-shadow:0 2px 8px #000;pointer-events:none}
+#mp-start{border-color:#c3d6c8;background:linear-gradient(90deg,#314a3c,#15251d);box-shadow:0 0 22px #9cb6a033}

@@ -7,6 +7,13 @@ const supabase=createClient('https://reifohqvpurpbjqtoqjz.supabase.co','sb_publi
 let multiplayerUser=null,multiplayerChannel=null,multiplayerRoom=null,multiplayerName='Исследователь',multiplayerTimer=null;
 const remotePlayers=new Map();
 function setNetworkStatus(message){const el=$('mp-status');if(el)el.textContent=message}
+function updateOnlineCount(){
+ const count=multiplayerChannel?Object.values(multiplayerChannel.presenceState()).reduce((n,list)=>n+list.length,0):0;
+ const badge=$('mp-online');if(badge)badge.textContent='ONLINE · '+count;
+ const start=$('mp-start');if(start)start.classList.toggle('hidden',count<2);
+ const status=$('mp-status');if(status&&multiplayerChannel)status.textContent='Комната активна · игроков: '+count+'/4'+(count>=2?' · можно начинать':' · ожидаем второго игрока');
+}
+function startRoomGame(){if(!multiplayerChannel)return;multiplayerChannel.send({type:'broadcast',event:'start_game',payload:{by:multiplayerUser.id}});startGame();}
 function openMultiplayer(){ $('menu-screen').classList.add('hidden');$('multiplayer-screen').classList.remove('hidden');setNetworkStatus('Подключись к комнате или создай новую.'); }
 async function ensureMultiplayerUser(){
  if(multiplayerUser)return multiplayerUser;
@@ -45,11 +52,12 @@ async function connectMultiplayerRoom(roomId,code){
  channel.on('broadcast',{event:'player_state'},({payload})=>{
   if(!payload||payload.id===multiplayerUser.id)return;
   updateRemotePlayer(payload);
- }).on('presence',{event:'sync'},()=>setNetworkStatus('Комната активна · игроков: '+Object.keys(channel.presenceState()).length+'/4'))
+ }).on('broadcast',{event:'start_game'},({payload})=>{if(payload?.by!==multiplayerUser.id&&!started)startGame()})
+ .on('presence',{event:'sync'},()=>updateOnlineCount())
  .subscribe(async status=>{
   if(status==='SUBSCRIBED'){
    await channel.track({id:multiplayerUser.id,name:multiplayerName});
-   setNetworkStatus('Подключено · ожидаем друзей');
+   updateOnlineCount();
    startMultiplayerSync();
    $('multiplayer-screen').classList.add('hidden');
    $('menu-screen').classList.remove('hidden');
@@ -86,7 +94,7 @@ async function leaveMultiplayer(){
  if(multiplayerTimer){clearInterval(multiplayerTimer);multiplayerTimer=null}
  if(multiplayerChannel){await supabase.removeChannel(multiplayerChannel);multiplayerChannel=null}
  if(multiplayerRoom){try{await supabase.rpc('leave_eclipse_room')}catch(e){console.warn(e)}}
- multiplayerRoom=null;
+ multiplayerRoom=null;updateOnlineCount();
  for(const item of remotePlayers.values())scene?.remove(item.object);
  remotePlayers.clear();$('mp-room-info').classList.add('hidden');setNetworkStatus('Ты вышел из комнаты.');
 }
@@ -474,6 +482,7 @@ $('multiplayer').addEventListener('click',openMultiplayer);
 $('mp-create').addEventListener('click',createMultiplayerRoom);
 $('mp-join').addEventListener('click',joinMultiplayerRoom);
 $('mp-leave').addEventListener('click',leaveMultiplayer);
+$('mp-start').addEventListener('click',startRoomGame);
 $('mp-back').addEventListener('click',()=>{$('multiplayer-screen').classList.add('hidden');$('menu-screen').classList.remove('hidden')});
 $('about').addEventListener('click',()=>showInfo('О ПРОЕКТЕ','PROJECT: ECLIPSE — атмосферный survival horror в стилизованном 3D-мире. Прототип ранней разработки, версия 0.2.'));
 function showInfo(title,copy){$('menu-screen').classList.add('hidden');$('info-screen').classList.remove('hidden');$('info-title').textContent=title;$('info-copy').textContent=copy}
