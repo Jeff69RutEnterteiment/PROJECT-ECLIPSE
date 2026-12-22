@@ -8,3 +8,16 @@
 #scare-overlay{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#171b1b 0%,#030506 75%);transition:opacity .16s ease}
 #scare-overlay.active{opacity:1}
 #scare-message{font-size:clamp(24px,6vw,68px);font-weight:900;letter-spacing:.18em;color:#d9ded5;text-shadow:0 0 24px #b7c8b7aa;text-align:center;padding:20px}
+
+/* Финальный скример при поимке: резкое появление без стробоскопических вспышек. */
+#capture-scare{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 42%,#25201f 0%,#090909 43%,#000 100%);opacity:0;visibility:hidden;pointer-events:none;color:#eee;text-align:center}
+#capture-scare.active{visibility:visible;animation:captureReveal 1.9s ease-out both}
+.capture-face{position:relative;width:min(52vw,310px);height:min(48vw,270px);background:radial-gradient(ellipse at 50% 45%,#353b34 0%,#111510 54%,#020302 76%);clip-path:polygon(50% 0,82% 13%,100% 52%,82% 100%,18% 100%,0 52%,18% 13%);filter:drop-shadow(0 0 28px #a4b19a66);transform:scale(.7)}
+.capture-face i{position:absolute;top:37%;width:18%;height:9%;background:#dce8b6;border-radius:50%;box-shadow:0 0 18px 8px #c5d89a99}
+.capture-face i:first-child{left:22%;transform:rotate(12deg)}
+.capture-face i:nth-child(2){right:22%;transform:rotate(-12deg)}
+.capture-face b{position:absolute;left:36%;top:60%;width:28%;height:20%;background:#030403;clip-path:polygon(0 0,100% 0,72% 100%,28% 100%);box-shadow:0 0 18px #000}
+.capture-title{font-size:clamp(23px,5vw,54px);font-weight:950;letter-spacing:.13em;text-shadow:0 3px 22px #fff5}
+.capture-subtitle{font-size:clamp(14px,2.4vw,25px);letter-spacing:.32em;color:#aab79c}
+@keyframes captureReveal{0%{opacity:0;transform:scale(1.12)}12%{opacity:1;transform:scale(1)}22%{transform:scale(1.035)}35%{transform:scale(1)}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#capture-scare.active{animation:none;opacity:1;visibility:visible}}
