@@ -220,11 +220,11 @@ const monsterPatrol=[
  new THREE.Vector3(-27,0,30),new THREE.Vector3(-27,0,60)
 ];
 let monsterPatrolIndex=0,monsterAlert=0,monsterLastSeen=new THREE.Vector3();
-let scareCooldown=18,scareActive=false,scareTimer=null;
+let scareCooldown=8,scareActive=false,scareTimer=null;
 function triggerScare(message='НЕ ОБОРАЧИВАЙСЯ'){
  if(scareActive||!started||!insideInterior)return;scareActive=true;const overlay=$('scare-overlay'),label=$('scare-message');if(label)label.textContent=message;overlay?.classList.add('active');
- try{if(ambient?.state==='running'){const osc=ambient.createOscillator(),gain=ambient.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(92,ambient.currentTime);osc.frequency.exponentialRampToValueAtTime(38,ambient.currentTime+.55);gain.gain.setValueAtTime(.0001,ambient.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ambient.currentTime+.04);gain.gain.exponentialRampToValueAtTime(.0001,ambient.currentTime+.7);osc.connect(gain);gain.connect(ambient.destination);osc.start();osc.stop(ambient.currentTime+.72)}}catch(e){}
- clearTimeout(scareTimer);scareTimer=setTimeout(()=>{overlay?.classList.remove('active');scareActive=false},720);
+ try{if(ambient?.state==='running'){const now=ambient.currentTime;const bass=ambient.createOscillator(),bassGain=ambient.createGain(),sting=ambient.createOscillator(),stingGain=ambient.createGain();bass.type='sawtooth';bass.frequency.setValueAtTime(118,now);bass.frequency.exponentialRampToValueAtTime(31,now+.9);bassGain.gain.setValueAtTime(.0001,now);bassGain.gain.exponentialRampToValueAtTime(.19,now+.035);bassGain.gain.exponentialRampToValueAtTime(.0001,now+1.05);sting.type='square';sting.frequency.setValueAtTime(740,now);sting.frequency.exponentialRampToValueAtTime(145,now+.22);stingGain.gain.setValueAtTime(.0001,now);stingGain.gain.exponentialRampToValueAtTime(.055,now+.018);stingGain.gain.exponentialRampToValueAtTime(.0001,now+.28);bass.connect(bassGain);sting.connect(stingGain);bassGain.connect(ambient.destination);stingGain.connect(ambient.destination);bass.start(now);sting.start(now);bass.stop(now+1.08);sting.stop(now+.3)}}catch(e){}
+ clearTimeout(scareTimer);scareTimer=setTimeout(()=>{overlay?.classList.remove('active');scareActive=false},1150);
 }
 function setupMission(){
  photographed=0;missionWon=false;anomalyTargets=[];exitTarget=null;
@@ -311,7 +311,7 @@ function updateMonster(dt){
   // Морда модели направлена вдоль локальной оси -Z; поворот вычисляется по фактическому движению.
   if(Math.hypot(movedX,movedZ)>.001)monster.rotation.y=Math.atan2(-movedX,-movedZ);
  }
- if(monsterAlert>.12&&Math.random()<dt*.012)triggerScare('ОН УЖЕ РЯДОМ');
+ if(monsterAlert>.12&&Math.random()<dt*.028)triggerScare('ОН УЖЕ РЯДОМ');
  if(distance<1.8)loseMission();
 }
 function playCaptureSting(){
@@ -372,8 +372,8 @@ function movePlayer(dx,dz){
  if(!blocked(x+dx,z))camera.position.x+=dx;
  if(!blocked(camera.position.x,z+dz))camera.position.z+=dz;
 }
-function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.42)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ'][Math.floor(Math.random()*3)]);scareCooldown=24+Math.random()*22}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
-function startGame(){scareCooldown=16;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
+function animate(t=0){requestAnimationFrame(animate);const dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(started){if(insideInterior){scareCooldown-=dt;if(scareCooldown<=0){if(Math.random()<.42)triggerScare(['НЕ ОБОРАЧИВАЙСЯ','ТЫ ЗДЕСЬ НЕ ОДИН','ЗА СПИНОЙ'][Math.floor(Math.random()*3)]);scareCooldown=9+Math.random()*13}}updateMonster(dt);const moving=keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD,sprint=keys.ShiftLeft||keys.ShiftRight,crouch=keys.ControlLeft||keys.ControlRight,speed=walkSpeed*(sprint?1.65:1)*(crouch?.48:1);const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let dx=0,dz=0;if(keys.KeyW){dx+=f.x*speed*dt;dz+=f.z*speed*dt}if(keys.KeyS){dx-=f.x*speed*dt;dz-=f.z*speed*dt}if(keys.KeyA){dx-=r.x*speed*dt;dz-=r.z*speed*dt}if(keys.KeyD){dx+=r.x*speed*dt;dz+=r.z*speed*dt}movePlayer(dx,dz);camera.position.y+=((crouch?1.05:1.7)-camera.position.y)*Math.min(1,dt*12);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;$('status').textContent='ФОНАРИК: '+(flashlight.visible?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН')+(sprint&&moving?' / БЕГ':'')+(crouch?' / ПРИСЕДАНИЕ':'')}if(renderer)renderer.render(scene,camera)}
+function startGame(){scareCooldown=7;scareActive=false;$('scare-overlay')?.classList.remove('active');if(!renderer){createWorld();animate()}started=true;$('menu-screen').classList.add('hidden');$('settings-screen').classList.add('hidden');$('info-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(ambient?.state==='suspended')ambient.resume();renderer.domElement.requestPointerLock();toast('Исследование началось. Не уходи слишком далеко от станции.')}
 function returnMenu(){started=false;$('hud').classList.add('hidden');$('menu-screen').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 $('new-game').addEventListener('click',startGame);
 $('multiplayer').addEventListener('click',()=>showInfo('МУЛЬТИПЛЕЕР','Сетевой режим запланирован. Здесь появятся комнаты, приглашения друзей и синхронизация игроков. Сейчас доступен одиночный прототип.'));
