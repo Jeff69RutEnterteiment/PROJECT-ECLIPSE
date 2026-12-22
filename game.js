@@ -67,11 +67,21 @@ async function connectMultiplayerRoom(roomId,code){
 }
 function makeRemoteAvatar(){
  const group=new THREE.Group();
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.85,4,8),new THREE.MeshStandardMaterial({color:0x8db7a5,roughness:.8}));
- body.position.y=.95;group.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),new THREE.MeshStandardMaterial({color:0xc2c9bd}));
- head.position.y=1.65;group.add(head);
- const marker=new THREE.PointLight(0x9bd5c2,2,5);marker.position.y=2;group.add(marker);
+ const cloth=new THREE.MeshStandardMaterial({color:0x8db7a5,roughness:.8});
+ const skin=new THREE.MeshStandardMaterial({color:0xc2c9bd});
+ // Keep the avatar's feet at y=0: the capsule's bottom is centerY - (halfLength + radius).
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.65,4,8),cloth);
+ body.position.y=.70;body.castShadow=true;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skin);
+ head.position.y=1.48;head.castShadow=true;group.add(head);
+ // Visible lower legs and shoes make ground contact clear from a distance.
+ for(const side of [-1,1]){
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.42,3,6),cloth);
+  leg.position.set(side*.16,.31,0);leg.castShadow=true;group.add(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.19,.12,.32),new THREE.MeshStandardMaterial({color:0x171b1a,roughness:.9}));
+  foot.position.set(side*.16,.06,-.045);foot.castShadow=true;group.add(foot);
+ }
+ const marker=new THREE.PointLight(0x9bd5c2,1.2,3);marker.position.y=1.9;group.add(marker);
  group.userData.target=new THREE.Vector3();return group;
 }
 function updateRemotePlayer(data){
