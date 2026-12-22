@@ -3,8 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#070b0d">
+  <meta name="theme-color" content="#16002b">
   <meta name="description" content="PROJECT: ECLIPSE — атмосферный survival horror.">
+  <meta property="og:title" content="PROJECT: ECLIPSE">
+  <meta property="og:description" content="Когда свет исчезает, лес начинает наблюдать.">
+  <meta property="og:image" content="https://jeff69rutenterteiment.github.io/PROJECT-ECLIPSE/assets/eclipse-avatar.jpg">
+  <link rel="icon" type="image/jpeg" href="./assets/eclipse-avatar.jpg">
+  <link rel="apple-touch-icon" href="./assets/eclipse-avatar.jpg">
   <title>PROJECT: ECLIPSE</title>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
@@ -37,11 +42,9 @@
       </aside>
     </div>
   </main>
-
   <section id="settings-screen" class="screen modal hidden">
     <div class="panel">
-      <div class="panel-kicker">SYSTEM CONFIGURATION</div>
-      <h2>НАСТРОЙКИ</h2>
+      <div class="panel-kicker">SYSTEM CONFIGURATION</div><h2>НАСТРОЙКИ</h2>
       <label class="setting">Чувствительность мыши <output id="sens-value">1.5</output>
         <input id="sensitivity" type="range" min="0.5" max="4" step="0.1" value="1.5">
       </label>
@@ -54,7 +57,6 @@
       <div class="actions"><button id="save-settings" class="action-button">СОХРАНИТЬ</button><button class="action-button secondary back">НАЗАД</button></div>
     </div>
   </section>
-
   <section id="info-screen" class="screen modal hidden">
     <div class="panel">
       <div class="panel-kicker">PROJECT ARCHIVE</div><h2 id="info-title">О ПРОЕКТЕ</h2>
@@ -62,7 +64,6 @@
       <div class="actions"><button class="action-button back">НАЗАД</button></div>
     </div>
   </section>
-
   <div id="hud" class="hud hidden">
     <div id="status">ФОНАРИК: ВКЛЮЧЁН</div>
     <div id="mission"><strong>ЗАДАНИЕ: ДОКАЗАТЬ ОПАСНОСТЬ ДОМА</strong><span id="mission-count">Аномалии сфотографированы: 0 / 5</span><small id="mission-step">Найди странности и сфотографируй их клавишей E.</small></div>
