@@ -1,6 +1,5 @@
 -- PROJECT: ECLIPSE multiplayer rooms
 -- Run once in Supabase SQL Editor. Enable Authentication -> Anonymous Sign-Ins first.
-create extension if not exists pgcrypto;
 
 create table if not exists public.eclipse_rooms (
   id uuid primary key default gen_random_uuid(),
@@ -33,7 +32,8 @@ begin
  if uid is null then raise exception 'Нужна анонимная авторизация'; end if;
  delete from public.eclipse_room_players where user_id=uid;
  loop
-  code:=upper(substr(encode(gen_random_bytes(5),'hex'),1,6));
+  -- Use PostgreSQL's built-in UUID generator; no pgcrypto dependency.
+  code:=upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
   exit when not exists(select 1 from public.eclipse_rooms where room_code=code);
  end loop;
  insert into public.eclipse_rooms(room_code,host_id) values(code,uid) returning id into rid;
