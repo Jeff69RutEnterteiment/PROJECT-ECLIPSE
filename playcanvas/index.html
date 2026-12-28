@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta name="theme-color" content="#080e11">
+  <title>PROJECT: ECLIPSE — PlayCanvas Preview</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"playcanvas":"https://cdn.jsdelivr.net/npm/playcanvas@2.24.2/build/playcanvas.mjs"}}
+  </script>
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <canvas id="application" aria-label="PROJECT ECLIPSE PlayCanvas preview"></canvas>
+  <div id="loading" class="overlay">
+    <div class="panel">
+      <div class="eyebrow">ENGINE MIGRATION // PHASE 01</div>
+      <h1>PROJECT: <span>ECLIPSE</span></h1>
+      <p id="loading-text">Инициализация PlayCanvas Engine…</p>
+      <a href="../index.html">← Вернуться к исходной версии</a>
+    </div>
+  </div>
+  <div id="hud" class="hidden">
+    <div class="topline">PROJECT: ECLIPSE <span>PLAYCANVAS PREVIEW</span></div>
+    <div class="crosshair">+</div>
+    <div id="objective">ЦЕЛЬ: ДОЙТИ ДО ДОМА</div>
+    <div class="controls">WASD — движение · МЫШЬ — обзор · SHIFT — бег · CTRL — присесть · ESC — курсор</div>
+    <div id="notice" role="status"></div>
+  </div>
+  <div id="error" class="overlay hidden">
+    <div class="panel">
+      <h2>Не удалось запустить сцену</h2>
+      <p id="error-text">Проверь поддержку WebGL 2 и подключение к CDN.</p>
+      <a href="../index.html">Вернуться к исходной версии</a>
+    </div>
+  </div>
+</body>
+</html>
