@@ -57,8 +57,8 @@ function buildForest() {
     const z = (random() - 0.5) * 145;
     if (Math.hypot(x, z + 18) < 14) continue;
     const height = 4.5 + random() * 4.5;
-    addPrimitive('Tree trunk', 'cylinder', [x, height / 2, z], [0.34, height, 0.34], barkMat);
-    addPrimitive('Tree crown', 'cone', [x, height + 1.4, z], [3.4, 5.2, 3.4], leafMat);
+    addPrimitive('Tree trunk', 'cylinder', [x, height / 2, z], [0.34, height / 2, 0.34], barkMat);
+    addPrimitive('Tree crown', 'cone', [x, height + 1.4, z], [1.7, 2.6, 1.7], leafMat);
     obstacles.push({ x, z, radius: 0.8 });
   }
 
@@ -93,8 +93,8 @@ function buildScene() {
   player.setPosition(0, 0, 5);
   app.root.addChild(player);
   camera = cameraEntity;
-  camera.setPosition(0, 1.68, 0);
   player.addChild(camera);
+  camera.setLocalPosition(0, 1.68, 0);
 
   const moon = new Entity('Moonlight');
   moon.addComponent('light', {
